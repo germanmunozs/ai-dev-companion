@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Claude Code: personal settings stay local; the Spec Kit skills in .claude/skills are shared
+.claude/settings.local.json
+
+# Xcode and Swift Package Manager
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/

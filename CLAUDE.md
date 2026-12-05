@@ -1,0 +1,227 @@
+# CLAUDE.md — ai-dev Companion (NEO)
+
+Guidance for Claude Code in this repository. Read it fully before any change.
+The user's global instructions (`~/.claude/CLAUDE.md`) still apply; this file adds the project's rules.
+
+## 1. What this project is
+
+**NEO** is a small robot mascot that lives in the macOS notch (a black pill at the top of the screen on
+displays without one) and shows, at a glance, the state of the projects driven by the **ai-dev** CLI:
+features waiting for review, agents running or failing, next recommended SDD step, environment health.
+
+- **First target: macOS** (Swift, AppKit + SwiftUI, macOS 14+, Apple Silicon and Intel).
+- **Later: Linux** (Python + PyGObject + GTK4 + gtk4-layer-shell). Not started; do not scaffold it until asked.
+- NEO is a **client** of ai-dev. It never owns workflow state; ai-dev does.
+
+## 2. Sources of truth
+
+| Topic | Source | Notes |
+|---|---|---|
+| Scope, priorities, acceptance criteria | Jira project **ANP** — `https://germanmunoz.atlassian.net/jira/software/projects/ANP/boards/35/backlog` | **Wins over any other document.** Read the ticket before working on it. |
+| ai-dev CLI behavior and JSON contracts | `~/Developer/ai-dev` (`docs/commands.md`, `docs/features/*.md`, `specs/*/contracts/`) | Read the contract; never guess a field, outcome or exit code. |
+| `ai-dev watch` event contract | `~/Developer/ai-dev/specs/015-watch/contracts/watch.md` (`ai-dev.watch/v1`) | Jira tickets call it "013-watch"; it shipped as **015** in ai-dev **v0.4.0**. |
+| Normative decisions of this repo | `specs/<NNN>-<slug>/` and `.specify/memory/constitution.md` (Spec Kit) | First spec: `specs/001-notch-prototype/` (approved). Constitution v1.0.0 ratified (§9). |
+| Superseded | `~/Developer/PRD-v0.2.md` | Older draft (simulated events, 7 states, sprites, free roaming, Jira key `AIDC`). **Do not use it** unless the user says so. |
+
+If a Jira ticket contradicts the ai-dev contract, **stop and tell the user**; do not silently pick one.
+
+## 3. Non-negotiable rules
+
+These come from the ANP acceptance criteria and ai-dev's constitution (human authority). A change that
+breaks one of them is wrong even if tests pass.
+
+1. **ai-dev is the only door to ai-dev state.** The app never reads, parses, watches or writes
+   `specs/*/workflow-state.json`, `.ai-dev/*.json` or any other ai-dev file. Every query or action goes
+   through `ai-dev … --format json`. Changes arrive through `ai-dev watch`, never through file watching.
+2. **No shell, ever.** Run ai-dev with `Foundation.Process`, an **absolute executable path** and an exact
+   `arguments` array. Never `/bin/sh -c`, `zsh -c`, `env`, `osascript` or string-built command lines.
+   Text from a project (feature ids, reasons, paths) is passed only as a separate argv element.
+3. **Human authority.** No action that changes state (`agent run`, `workflow approve`, `workflow abandon`)
+   happens without a confirmation dialog that shows the **exact command** and requires clicking Confirm.
+   Approve/Abandon exist **only inside the panel**: never in notifications, global shortcuts, menus or
+   automation. The app never records or claims an approval on the user's behalf.
+4. **Finishing is not approving.** `agent_succeeded` → *Satisfied*. Only a recorded human approval →
+   *Celebrating*: a `watch` `workflow_state_changed` with `to: "approved"` **and** a non-null `human_gate`
+   whose `decision` is `"approval"`, or a `transition_applied` to `approved` returned by an
+   `ai-dev workflow approve` launched from NEO. A change to `approved` without `human_gate` (manual edit,
+   `git checkout`) does not celebrate.
+5. **Fail closed to Unknown.** Missing binary, version below v0.4.0, unrecognized `schema_version`,
+   undecodable output or exit code 2 → state **Unknown** with a clear reason. Never assume success.
+   Within `ai-dev.watch/v1`, ignore unknown members and event types (the contract allows additions).
+6. **Project text is untrusted.** Escape or render as plain text anything coming from a project or from
+   ai-dev before showing it. Never build attributed strings, Markdown or URLs from it without validation.
+7. **App data stays in the app.** Registered projects, approver id, terminal/editor choices and every
+   preference live in the app's own storage (`UserDefaults` / Application Support), never in ai-dev files.
+8. **Public APIs only** (AppKit/SwiftUI/Foundation). No private frameworks, no `dlsym`, no window-server hacks.
+9. **Minimal permissions.** No microphone, screen recording, Accessibility (AX) or Automation permission.
+   No network traffic except the future, user-approved update check (ANP-31).
+10. **Show ai-dev messages verbatim.** Do not translate, reword or "fix" text that ai-dev returns.
+
+## 4. ai-dev integration facts
+
+- **Minimum version: v0.4.0** (first with `watch`). Current release: v0.5.2. Version comes from
+  `ai-dev version --format json`; `ai-dev watch --help` succeeding is the documented support probe.
+- **Locating the binary:** GUI apps launched from Finder do **not** inherit the shell `PATH`. Search the
+  process `PATH`, then `~/.local/bin`, then `/opt/homebrew/bin` and `/usr/local/bin`, and allow a manual path
+  in preferences (ANP-15). Resolve to an absolute path once and reuse it.
+- **Exit codes (uniform):** `0` positive result · `1` negative domain result (refusal, not ready, agent
+  failure, invalid state) — still valid JSON to interpret · `2` usage error or internal failure → Unknown.
+- **Read-only commands:** `workflow state|next|guide <feature>`, `doctor`, `setup show`, `agents`, `version`, `watch`.
+- **State-changing commands (confirmation required):** `agent run <agent> [instruction]`,
+  `workflow approve --approver ID [--reason T] <feature> <target>`,
+  `workflow abandon --approver ID --reason T <feature> abandoned`.
+- **Workflow states:** `draft → specified → planned → tasked → implemented → approved`, plus `abandoned`
+  from any non-terminal state. `approved` and `abandoned` are terminal. No `workflow-state.json` ⇒ `draft`.
+- **`ai-dev watch --format json`** (NDJSON, one object per line, `schema_version: "ai-dev.watch/v1"`):
+  - First event is `snapshot` with `seq: 1` (or only `watch_stopped` with `watch_unavailable`).
+  - `seq` increases by 1 per event. **A gap, or `resync_required`, means: discard local state and apply the
+    next `snapshot`.**
+  - Events: `snapshot`, `feature_added`, `feature_removed`, `workflow_state_changed`, `artifacts_changed`,
+    `next_step_changed`, `agents_config_changed`, `environment_changed`, `heartbeat`, `resync_required`,
+    `watch_stopped` (`signal` | `project_gone` | `watch_unavailable` | `internal_error`).
+  - If the process dies: relaunch with exponential backoff. If watching is unavailable: poll the read-only
+    commands every 30 s (ANP-18). One `watch` process per registered project (ANP-27).
+
+## 5. NEO's nine states
+
+UI names are Spanish in the tickets; code identifiers are English. Priority, highest first (ANP-21):
+
+| Priority | Code (`NEOState`) | Jira name | Known triggers (from tickets) |
+|---|---|---|---|
+| 1 | `worried` | Preocupada | `agent_failed`, `execution_failed` (ANP-24) |
+| 2 | `awaitingReview` | Esperando revisión | a feature waits for human review (ANP-9, ANP-22) |
+| 3 | `suggesting` | Sugerente | *to define in the state-engine spec* |
+| 4 | `working` | Trabajando | an `agent run` launched from NEO is running (ANP-24) |
+| 5 | `unwell` | Indispuesta | *to define in the state-engine spec* |
+| 6 | `satisfied` | Satisfecha | `agent_succeeded` (ANP-24) |
+| 7 | `celebrating` | Celebración | recorded human approval, see rule 3.4 (ANP-21) |
+| 8 | `idle` | Reposo | nothing needs attention |
+| — | `unknown` | Desconocida | state cannot be read, see rule 3.5 |
+
+The engine is a **pure function** (`inputs → NEOState + reason`) tested against the shared fixtures.
+Do not invent triggers marked *to define*: ask, and record the decision in the spec.
+
+## 6. Architecture (macOS)
+
+```
+macOS app target (NEO.app)          AppKit window + SwiftUI views; thin, no business logic
+  └── NEOKit (local Swift package)
+        ├── NEOCore      pure domain: NEOState, priority map, state engine, view models. No I/O.
+        └── AIDevClient  binary locator, process runner (argv only), JSON decoding,
+                         watch client (NDJSON, seq/resync, backoff), polling fallback
+```
+
+- Dependencies point inward: app → `AIDevClient` → `NEOCore`. `NEOCore` imports only Foundation.
+- **Swift 6 language mode, strict concurrency.** UI on `@MainActor`; process and watch clients are actors;
+  events are delivered as `AsyncStream`. No `DispatchQueue` juggling in new code.
+- **Window:** borderless, non-activating `NSPanel` above the menu bar, `collectionBehavior` including
+  `.canJoinAllSpaces`, `.fullScreenAuxiliary`, `.stationary`. Notch geometry from public `NSScreen` APIs
+  (`safeAreaInsets`, `auxiliaryTopLeftArea`, `auxiliaryTopRightArea`). NEO sits in a black wing to the
+  **right** of the notch (spec 001); without a notch, a centered black pill.
+  React to screen changes (`NSApplication.didChangeScreenParametersNotification`).
+- **Agent app:** `LSUIElement = YES` (no Dock icon); a menu-bar/right-click menu provides Preferences and Quit.
+- **No App Sandbox, Hardened Runtime on.** NEO must execute the user's `ai-dev`, which reads projects and
+  launches agents; a sandboxed child cannot do that. Distribution is Developer ID + notarization (ANP-29),
+  not the Mac App Store, so this is allowed. Revisit only with a spec.
+- **Rendering NEO:** until the design (ANP-11/12) exists, NEO is a **vector placeholder drawn in code**
+  (SwiftUI `Canvas`/`Shape`) behind a `NEOFaceRenderer` protocol, so the final art replaces it without
+  touching the engine. Animate only on state change or interaction; idle = cheap breathing/blink;
+  honor *Reduce Motion*.
+- **Performance budget (ANP-10):** idle CPU < 1 %, memory < 150 MB. Measure before claiming it.
+- **Accessibility (ANP-32):** every state has a text label and a non-color cue; VoiceOver labels for NEO,
+  bubble, panel and actions; full keyboard operation of the panel.
+- **i18n (ANP-33):** all UI strings in a String Catalog (`.xcstrings`), English and Spanish.
+
+## 7. Repository layout
+
+Monorepo. Only create a directory when the feature that needs it starts.
+
+```
+CLAUDE.md
+README.md / README.es.md          public docs, English + Spanish
+CHANGELOG.md / CHANGELOG.es.md
+.specify/                         Spec Kit (constitution, templates, scripts)
+.claude/skills/speckit-*/         Spec Kit skills for Claude Code (generated by `specify init`)
+specs/<NNN>-<slug>/               spec.md, plan.md, tasks.md, contracts/, data-model.md
+fixtures/ai-dev/                  real ai-dev JSON outputs + watch NDJSON, shared by Swift and Python (ANP-17)
+fixtures/fake-ai-dev/             fake `ai-dev` executable for integration tests
+macos/
+  NEO.xcodeproj                   app target, Info.plist, entitlements, assets, String Catalog
+  NEO/                            app sources (window, views, app lifecycle)
+  NEOKit/                         Swift package: Package.swift, Sources/{NEOCore,AIDevClient}, Tests/
+  NEOTests/                       app unit-test bundle (Swift Testing, hosted by NEO.app)
+linux/                            later (Python + GTK4)
+docs/                             architecture, ADRs, measurements (English + .es.md)
+```
+
+## 8. Commands
+
+Valid once `macos/` is scaffolded. Run the relevant ones after every code change and report real results.
+
+```bash
+swift build --package-path macos/NEOKit
+swift test --package-path macos/NEOKit
+swift format lint --strict --recursive macos/
+swift format --in-place --recursive macos/
+xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' build
+xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' test
+```
+
+- Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
+- Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
+- Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.
+- `ai-dev` is **not installed** on this Mac yet; end-to-end checks (ANP-9) need ai-dev ≥ v0.4.0 first.
+
+## 9. Workflow: Spec Kit SDD
+
+Every behavior change follows **spec → plan → tasks → implementation**, like ai-dev. Spec Kit 1.0.13 is
+installed with the Claude integration: the steps are the skills in `.claude/skills/speckit-*`.
+
+1. `/speckit-specify` — pick the Jira story (or a small cohesive group) and write `specs/<NNN>-<slug>/spec.md`,
+   listing the Jira keys it covers and turning their acceptance criteria into testable requirements.
+   `/speckit-clarify` is optional for leftover ambiguity.
+2. **Stop for the user's approval of the spec** before `/speckit-plan`. Same after `plan.md` and after
+   `/speckit-tasks`; run `/speckit-analyze` before implementing.
+3. `tasks.md` puts tests before implementation; mark each task `[X]` when done, with evidence.
+4. `/speckit-implement`, task by task. Claude Code is the implementer.
+5. Independent review (e.g. `/code-review`) before proposing a pull request.
+
+- `.specify/feature.json` names the current feature directory (local state, git-ignored by Spec Kit), so
+  branch names do not need Spec Kit's `NNN-slug` pattern.
+- `.specify/memory/constitution.md` (v1.0.0, ratified 2026-12-04) governs every spec and plan; every plan
+  runs its constitution check. Amendments follow its Governance section and need the user's approval.
+- Ambiguity that could change the solution ⇒ stop and ask; do not assume.
+- Record the user's decisions in the spec's *Clarifications* with the date and their words, as a declared,
+  unauthenticated assertion (same convention as ai-dev).
+- Docs-only or CI-only changes do not need a spec.
+
+## 10. Jira (project ANP)
+
+- Site `germanmunoz.atlassian.net` (use it as `cloudId` in the Atlassian tools).
+- Claude **may read, comment on and transition** ANP tickets, and must tell the user each time it does.
+- Move a ticket to Done only with verifiable evidence (tests, measurements, screenshots) linked in a comment.
+- A Jira status change is **not** authorization to code, commit or change a spec.
+- Known ticket issues: ANP-3 and ANP-18 still say "013-watch" (it is 015); the local PRD they cite is not in
+  the repo — ask the user if a ticket depends on a PRD detail not written in the ticket.
+
+## 11. Git and language
+
+- Code, comments, identifiers, commit messages, specs and this file: **English**.
+- Public docs (`README`, `CHANGELOG`, `CONTRIBUTING`, `SECURITY`, `docs/`): English **and** a `.es.md`
+  Spanish translation, changed together in the same commit.
+- Branches: `feature/<NNN>-<slug>` or `bugfix/<NNN>-<slug>`. The repo has no remote yet.
+- Commits: Conventional Commits with references, e.g. `feat(macos): draw NEO over the notch (ANP-7, 001 T004)`.
+- Do not commit, push, merge or rebase unless the user asks (global rule). Never commit secrets,
+  signing identities, provisioning profiles or notarization credentials.
+- New third-party dependencies need a written justification in the plan and the user's approval.
+
+## 12. Open decisions (ask before assuming)
+
+- Triggers for `suggesting` and `unwell` (state map of ANP-21).
+- Signing team for Developer ID (ANP-29); until then builds are signed to run locally.
+- Exact window level and behavior over full-screen apps, to be validated on real hardware (MacBook with notch,
+  external display without notch).
+
+Decided on 2026-12-04 (details in `specs/001-notch-prototype/research.md`): bundle identifier
+`io.github.germanmunozs.neo` (also the preferences domain and log subsystem), display name **NEO**,
+fixtures captured from the ai-dev **v0.5.2** release into `fixtures/ai-dev/v0.5.2/`.
