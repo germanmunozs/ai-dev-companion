@@ -36,6 +36,12 @@ Declared, unauthenticated assertions, with the owner's words.
 | G5 | T007 | 2026-12-05 | the two G5 `grep` commands of plan.md | Pass (placeholder code only) | no matches (exit 1) |
 | G6 | T007 | 2026-12-05 | the G6 `grep` command of plan.md | Pass (placeholder code only) | no matches (exit 1) |
 | G7 (build only) | T007 | 2026-12-05 | `xcodebuild … build-for-testing` | Pass, 0 warnings; `xcodebuild … test` not run yet (no tests until T009) | `** TEST BUILD SUCCEEDED **`; result bundle: `warningCount 0`, `errorCount 0` |
+| G1 | T010 | 2026-12-05 | `swift format lint --strict --recursive macos/` | Pass | exit 0 (after `swift format --in-place`) |
+| G2 | T008 | 2026-12-05 | `swift build --package-path macos/NEOKit` | Pass, 0 warnings | `Build complete!` |
+| G4 | T010 | 2026-12-05 | `xcodebuild … build` | Pass, 0 warnings | `** BUILD SUCCEEDED **` |
+| G5 | T010 | 2026-12-05 | the two G5 `grep` commands of plan.md | Pass | no matches (exit 1) |
+| G6 | T010 | 2026-12-05 | the G6 `grep` command of plan.md | Pass | no matches (exit 1) |
+| G7 | T010 | 2026-12-05 | `xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' test` | Pass, 0 warnings | 9 tests, 9 passed, 0 failed, 0 skipped (result bundle); `warningCount 0`, `errorCount 0` |
 
 ## Manual checks
 
@@ -64,6 +70,9 @@ Evidence for tasks that are not gates or manual checks.
 | T005 | 2026-12-05 | `.swift-format` = output of `swift format dump-configuration` (swift-format 6.4.4: 2-space indentation, line length 100); G1 |
 | T006 | 2026-12-05 | `macos/NEO.xcodeproj/project.pbxproj` (objectVersion 77; synchronized groups `NEO` and `NEOTests`; local package `NEOKit`; `knownRegions = (en, es, Base)`) and the shared scheme `NEO.xcscheme` (builds `NEO`, tests `NEOTests`) |
 | T007 | 2026-12-05 | `macos/NEO/NEOApp.swift`; `xcodebuild -list` shows targets `NEO`, `NEOTests` and schemes `AIDevClient`, `NEO`, `NEOCore` (Xcode generates the two package schemes); G4 and G7 (build only). Built `NEO.app` Info.plist: `CFBundleIdentifier io.github.germanmunozs.neo`, `CFBundleDisplayName NEO`, `LSUIElement true`, `NSPrincipalClass NSApplication`, `LSMinimumSystemVersion 14.0`, `CFBundleShortVersionString 0.1.0`. `codesign -dv`: `Signature=adhoc`, `flags=0x2(adhoc)`, no team; no App Sandbox entitlement (the Debug build carries only Xcode's test-manager entitlements) |
+| T008 | 2026-12-05 | `macos/NEOKit/Sources/NEOCore/NEOStatus.swift` (`NEOState`, `UnknownReason` with the ten cases of data-model.md, `NEOStatus` with `initial` = unknown/`nothingChosen`; no user-facing text); placeholder `NEOCore.swift` deleted; `swift build` exit 0, 0 warnings |
+| T009 | 2026-12-05 | `macos/NEOTests/SingleInstanceTests.swift`: the five cases T009 lists plus "the list may contain this instance itself", "both launch dates missing", "of three instances only the first stays" and test-host detection. Before T010, `xcodebuild … test` failed for the expected reason: exit 65, `error: cannot find 'SingleInstance' in scope` |
+| T010 | 2026-12-05 | `macos/NEO/NEOApp.swift`: entry point, `AppDelegate` (single-instance check in `applicationWillFinishLaunching`, skipped as test host), `AppEnvironment.isTestHost`, `Log.app` (`os.Logger`, subsystem `io.github.germanmunozs.neo`, category `app`), pure `SingleInstance.shouldQuit(own:others:)`. `xcodebuild … test`: 9/9 passed. Smoke check on this Mac: `open -n NEO.app` twice; the second instance quit on its own (`open -n -W` returned, one NEO process left), unified log: "Another NEO is already running; this instance quits"; under `xcodebuild test` the log shows "Running as the test host of NEOTests; launch checks skipped". The full M9 check stays with T019/T061 |
 
 ## Deviations
 
