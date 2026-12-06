@@ -8,7 +8,7 @@ changing it means changing that file and every test suite that uses the fake.
 | Invocation | Behavior |
 |---|---|
 | `version --format json` | replays `$FAKE_AIDEV_VERSION_CASE` |
-| `workflow state --format json <id>` | replays `$FAKE_AIDEV_CASES/<id>/`, or `$FAKE_AIDEV_CASES/feature-unknown/` when there is no such directory; an id that is empty, `.`, `..` or contains `/` never names a case |
+| `workflow state --format json -- <id>` | replays `$FAKE_AIDEV_CASES/<id>/`, or `$FAKE_AIDEV_CASES/feature-unknown/` when there is no such directory; an id that is empty, `.`, `..` or contains `/` never names a case |
 | anything else | a usage line on standard error, exit 2 |
 
 | Variable | Required | Meaning |

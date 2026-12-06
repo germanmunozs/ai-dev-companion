@@ -15,7 +15,8 @@ fixtures/ai-dev/v0.5.2/
     ├── draft/  specified/  planned/  tasked/  implemented/  approved/  abandoned/
     ├── feature-unknown/
     ├── state-invalid/
-    └── usage-whitespace-id/  a whitespace-only feature id: usage failure, exit 2
+    ├── usage-whitespace-id/  a whitespace-only feature id: usage failure, exit 2
+    └── option-like-id/       the id `--help` after `--`: read as an id, `feature_unknown`, exit 1
 ```
 
 Each case directory holds exactly:
@@ -44,7 +45,7 @@ A POSIX `sh` script, executable, with no dependency beyond the base system.
 | Invocation | Behavior |
 |---|---|
 | `version --format json` | replays the case directory `$FAKE_AIDEV_VERSION_CASE` |
-| `workflow state --format json <id>` | replays `$FAKE_AIDEV_CASES/<id>/` if it exists, otherwise `$FAKE_AIDEV_CASES/feature-unknown/`. An `<id>` that is empty, `.`, `..` or contains `/` has no case directory (no path traversal). The `feature-unknown` replay keeps its captured `feature_id`, so a client that checks the id (NEO does) sees a mismatch for any other requested id. |
+| `workflow state --format json -- <id>` | replays `$FAKE_AIDEV_CASES/<id>/` if it exists, otherwise `$FAKE_AIDEV_CASES/feature-unknown/`. An `<id>` that is empty, `.`, `..` or contains `/` has no case directory (no path traversal). The `feature-unknown` replay keeps its captured `feature_id`, so a client that checks the id (NEO does) sees a mismatch for any other requested id. |
 | anything else | prints a usage line on standard error, exit 2 |
 
 | Variable | Required | Meaning |

@@ -68,7 +68,8 @@ public actor AIDevClient {
     // Query.
     let result = await runner.run(
       executable: executable,
-      arguments: ["workflow", "state", "--format", "json", featureID],
+      // `--` makes ai-dev read the id as an id even when it starts with `-` (FR-010, FR-011).
+      arguments: ["workflow", "state", "--format", "json", "--", featureID],
       currentDirectory: project,
       environment: environment)
     let query: QueryResult

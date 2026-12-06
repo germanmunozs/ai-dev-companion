@@ -88,6 +88,16 @@ struct AIDevReportsTests {
         requestedID: "state-invalid")?.outcome == .stateInvalid)
   }
 
+  @Test("an id that looks like an option, after --, is a real feature_unknown")
+  func realOptionLikeID() throws {
+    let fixture = try Fixtures.workflowState("option-like-id")
+    #expect(fixture.argv.last == "--help")
+    #expect(
+      QueryResult.interpret(
+        exitCode: fixture.exitCode, standardOutput: fixture.standardOutput, requestedID: "--help")
+        == .report(WorkflowStateReport(featureID: "--help", outcome: .featureUnknown)))
+  }
+
   @Test("the real usage failure (exit 2) is ai-dev failed, not a report")
   func realUsageFailure() throws {
     let usage = try Fixtures.workflowState("usage-whitespace-id")

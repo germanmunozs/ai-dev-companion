@@ -8,7 +8,7 @@ cambiarlo obliga a cambiar ese archivo y todas las suites de tests que usan el f
 | Invocación | Comportamiento |
 |---|---|
 | `version --format json` | reproduce `$FAKE_AIDEV_VERSION_CASE` |
-| `workflow state --format json <id>` | reproduce `$FAKE_AIDEV_CASES/<id>/`, o `$FAKE_AIDEV_CASES/feature-unknown/` si ese directorio no existe; un id vacío, `.`, `..` o que contiene `/` nunca nombra un caso |
+| `workflow state --format json -- <id>` | reproduce `$FAKE_AIDEV_CASES/<id>/`, o `$FAKE_AIDEV_CASES/feature-unknown/` si ese directorio no existe; un id vacío, `.`, `..` o que contiene `/` nunca nombra un caso |
 | cualquier otra cosa | una línea de uso en la salida de error, código 2 |
 
 | Variable | Obligatoria | Significado |

@@ -47,7 +47,7 @@ public enum VersionCheck: Sendable, Equatable {
   }
 }
 
-/// `ai-dev workflow state <id> --format json`, validated with its exit code (data-model.md,
+/// `ai-dev workflow state --format json -- <id>`, validated with its exit code (data-model.md,
 /// *WorkflowStateReport*; research R10).
 public struct WorkflowStateReport: Sendable, Equatable {
   public enum Outcome: Sendable, Equatable {

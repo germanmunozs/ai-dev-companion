@@ -13,10 +13,11 @@ Only these two, both read-only (FR-017). NEO runs no other ai-dev command in thi
 | Purpose | Executable | argv (exact) | Working directory | Timeout |
 |---|---|---|---|---|
 | Version check | absolute path from the locator | `version`, `--format`, `json` | the chosen project folder | 10 s |
-| Feature state | same | `workflow`, `state`, `--format`, `json`, `<feature-id>` | the chosen project folder | 10 s |
+| Feature state | same | `workflow`, `state`, `--format`, `json`, `--`, `<feature-id>` | the chosen project folder | 10 s |
 
 - Started with `Foundation.Process`: never a shell, never a command line built from strings. The feature
-  id is the last element, unchanged (no trimming, quoting or escaping) (FR-011).
+  id is the last element, unchanged (no trimming, quoting or escaping), right after `--`, so an id that
+  starts with `-` is never read as an option (FR-011; amended 2026-12-06).
 - Standard input is `/dev/null`; the environment is NEO's own, unchanged.
 - Standard output and standard error are each capped at 1 MiB; exceeding a cap ends the run as
   `outputTooLarge`.
