@@ -122,17 +122,50 @@ public enum NotchLayout {
   static let wingWidthFactor = 1.25
   /// Side of the face, as a fraction of the window height.
   static let faceSizeFactor = 0.8
+  /// Width of the pill, as a multiple of the menu bar height (R4).
+  static let pillWidthFactor = 2.2
 
-  /// The placement for the given displays, or nil when no display gets NEO.
-  ///
-  /// US1 places NEO in the notch wing of the built-in display with a notch. Pill mode and the rest of
-  /// FR-003's display choice arrive with US2 (T021); until then a setup without a notched built-in
-  /// display gets no placement.
+  /// The placement for the given displays, or nil only when the list is empty (FR-003, R4): the
+  /// built-in display when it has a notch, otherwise the primary display (the first one flagged
+  /// primary, else the first in the list). A display with a notch gets the notch wing, any other
+  /// display the pill.
   public static func placement(for screens: [ScreenDescriptor]) -> Placement? {
-    guard let screen = screens.first(where: { $0.isBuiltin && $0.hasNotch }),
-      let notch = screen.notchRect
-    else { return nil }
-    return notchWing(on: screen, notch: notch)
+    let chosen =
+      screens.first(where: { $0.isBuiltin && $0.hasNotch })
+      ?? screens.first(where: \.isPrimary)
+      ?? screens.first
+    guard let screen = chosen else { return nil }
+    if let notch = screen.notchRect {
+      return notchWing(on: screen, notch: notch)
+    }
+    return pill(on: screen)
+  }
+
+  /// The menu bar height of a display: `frame.maxY − visibleFrame.maxY`, or
+  /// `menuBarFallbackHeight` when the menu bar is hidden (R4).
+  static func menuBarHeight(of screen: ScreenDescriptor) -> Double {
+    let reported = screen.frame.maxY - screen.visibleFrame.maxY
+    return reported > 0 ? reported : screen.menuBarFallbackHeight
+  }
+
+  private static func pill(on screen: ScreenDescriptor) -> Placement {
+    // Clamped so the window never leaves the screen, even on an unusual geometry.
+    let height = min(menuBarHeight(of: screen), screen.frame.height)
+    let width = min(pillWidthFactor * height, screen.frame.width)
+    let windowFrame = LayoutRect(
+      x: screen.frame.minX + (screen.frame.width - width) / 2,
+      y: screen.frame.maxY - height,
+      width: width,
+      height: height)
+    let faceSide = min(faceSizeFactor * height, width)
+    let faceRect = LayoutRect(
+      x: (width - faceSide) / 2, y: (height - faceSide) / 2, width: faceSide, height: faceSide)
+    return Placement(
+      screenID: screen.id,
+      mode: .pill,
+      windowFrame: windowFrame,
+      cornerRadius: height / 2,
+      faceRect: faceRect)
   }
 
   private static func notchWing(on screen: ScreenDescriptor, notch: LayoutRect) -> Placement {

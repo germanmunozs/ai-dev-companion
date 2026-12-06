@@ -157,3 +157,137 @@ struct NotchLayoutTests {
     #expect(NotchLayout.placement(for: []) == nil)
   }
 }
+
+/// FR-002, FR-003 and research R4: the pill on a display without a notch, and the choice of display.
+struct PillLayoutTests {
+  /// A display without a notch. `menuBar` is the menu bar height reported through `visibleFrame`; 0
+  /// means the menu bar is hidden.
+  static func display(
+    id: UInt32,
+    width: Double,
+    height: Double,
+    origin: (x: Double, y: Double) = (0, 0),
+    menuBar: Double = 24,
+    isBuiltin: Bool = false,
+    isPrimary: Bool = false,
+    fallback: Double = 24
+  ) -> ScreenDescriptor {
+    ScreenDescriptor(
+      id: id,
+      frame: LayoutRect(x: origin.x, y: origin.y, width: width, height: height),
+      visibleFrame: LayoutRect(x: origin.x, y: origin.y, width: width, height: height - menuBar),
+      safeAreaTop: 0,
+      auxiliaryTopLeft: nil,
+      auxiliaryTopRight: nil,
+      isBuiltin: isBuiltin,
+      isPrimary: isPrimary,
+      menuBarFallbackHeight: fallback
+    )
+  }
+
+  /// The 14-inch built-in display with a notch, not primary, placed left of an external display.
+  static func notchedBuiltin(isPrimary: Bool = false) -> ScreenDescriptor {
+    var screen = NotchLayoutTests.macBook(
+      id: 1, width: 1512, height: 982, notchWidth: 184, notchHeight: 32, origin: (-1512, 0))
+    screen.isPrimary = isPrimary
+    return screen
+  }
+
+  static let external = display(id: 2, width: 2560, height: 1440, isPrimary: true)
+
+  private func checkPill(
+    _ placement: Placement?, on screen: ScreenDescriptor, height h: Double,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    guard let placement else {
+      Issue.record("no placement", sourceLocation: sourceLocation)
+      return
+    }
+    let frame = placement.windowFrame
+    #expect(placement.screenID == screen.id, sourceLocation: sourceLocation)
+    #expect(placement.mode == .pill, sourceLocation: sourceLocation)
+    // 2.2 × h wide and h high.
+    #expect(frame.width == 2.2 * h, sourceLocation: sourceLocation)
+    #expect(frame.height == h, sourceLocation: sourceLocation)
+    // Top edge at the screen's top.
+    #expect(frame.maxY == screen.frame.maxY, sourceLocation: sourceLocation)
+    // Horizontally centered.
+    #expect(
+      abs((frame.minX + frame.maxX) / 2 - (screen.frame.minX + screen.frame.maxX) / 2) < 1e-9,
+      sourceLocation: sourceLocation)
+    // windowFrame lies inside the chosen screen's frame.
+    #expect(screen.frame.contains(frame), sourceLocation: sourceLocation)
+    // The face lies inside the window.
+    let window = LayoutRect(x: 0, y: 0, width: frame.width, height: frame.height)
+    #expect(!placement.faceRect.isEmpty, sourceLocation: sourceLocation)
+    #expect(window.contains(placement.faceRect), sourceLocation: sourceLocation)
+  }
+
+  @Test("pill on a display without a notch: h is the menu bar height")
+  func pillUsesMenuBarHeight() {
+    let screen = Self.display(id: 3, width: 1920, height: 1080, menuBar: 25, isPrimary: true)
+    checkPill(NotchLayout.placement(for: [screen]), on: screen, height: 25)
+  }
+
+  @Test("menu bar hidden: h is NSStatusBar.system.thickness")
+  func pillUsesFallbackWhenMenuBarHidden() {
+    let screen = Self.display(
+      id: 3, width: 1920, height: 1080, menuBar: 0, isPrimary: true, fallback: 22)
+    checkPill(NotchLayout.placement(for: [screen]), on: screen, height: 22)
+  }
+
+  @Test("built-in with a notch plus an external primary: notch wing on the built-in")
+  func notchedBuiltinWins() {
+    let builtin = Self.notchedBuiltin()
+    let placement = NotchLayout.placement(for: [Self.external, builtin])
+    #expect(placement?.screenID == builtin.id)
+    #expect(placement?.mode == .notchWing)
+    #expect(placement.map { builtin.frame.contains($0.windowFrame) } == true)
+  }
+
+  @Test("lid closed (no built-in in the list): pill on the primary")
+  func lidClosed() {
+    checkPill(NotchLayout.placement(for: [Self.external]), on: Self.external, height: 24)
+  }
+
+  @Test("built-in without a notch plus an external primary: pill on the primary")
+  func builtinWithoutNotch() {
+    let builtin = Self.display(
+      id: 1, width: 1440, height: 900, origin: (-1440, 0), isBuiltin: true)
+    checkPill(
+      NotchLayout.placement(for: [Self.external, builtin]), on: Self.external, height: 24)
+  }
+
+  @Test("single display without a notch: pill")
+  func singleDisplay() {
+    let screen = Self.display(id: 4, width: 1440, height: 900, isBuiltin: true, isPrimary: true)
+    checkPill(NotchLayout.placement(for: [screen]), on: screen, height: 24)
+  }
+
+  @Test("empty list: nil")
+  func emptyList() {
+    #expect(NotchLayout.placement(for: []) == nil)
+  }
+
+  static let sizes: [(width: Double, height: Double)] = [
+    (1280, 800), (1440, 900), (1920, 1080), (2560, 1440), (3008, 1692), (3840, 2160), (6016, 3384),
+  ]
+  static let origins: [(x: Double, y: Double)] = [(0, 0), (-3840, 0), (1512, -400), (0, 982)]
+
+  @Test("invariants over a table of sizes, origins and scales", arguments: 0..<sizes.count)
+  func invariantsTable(index: Int) {
+    let size = Self.sizes[index]
+    for origin in Self.origins {
+      // Scaling changes the size in points and the menu bar height.
+      for menuBar in [22.0, 24.0, 25.0, 37.0] {
+        let screen = Self.display(
+          id: 7, width: size.width, height: size.height, origin: origin, menuBar: menuBar,
+          isPrimary: true)
+        let placements = [NotchLayout.placement(for: [screen])].compactMap { $0 }
+        // Exactly one placement.
+        #expect(placements.count == 1)
+        checkPill(placements.first, on: screen, height: menuBar)
+      }
+    }
+  }
+}
