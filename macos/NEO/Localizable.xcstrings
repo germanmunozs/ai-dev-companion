@@ -1,6 +1,186 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "accessibility.label": {
+      "comment": "VoiceOver label of NEO; the same in every language.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO"
+          }
+        }
+      }
+    },
+    "dialog.cancel": {
+      "comment": "Button: keep the current feature id.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "dialog.choose": {
+      "comment": "Folder picker prompt button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir"
+          }
+        }
+      }
+    },
+    "dialog.feature.message": {
+      "comment": "Message of the feature dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the feature id, for example 004-login."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el id de la feature, por ejemplo 004-login."
+          }
+        }
+      }
+    },
+    "dialog.feature.title": {
+      "comment": "Title of the feature dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature to observe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature a observar"
+          }
+        }
+      }
+    },
+    "dialog.ok": {
+      "comment": "Button: save the typed feature id.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceptar"
+          }
+        }
+      }
+    },
+    "menu.chooseProject": {
+      "comment": "Menu item: open the folder picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Project…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir proyecto…"
+          }
+        }
+      }
+    },
+    "menu.feature": {
+      "comment": "Menu item: open the dialog to type the feature id.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature…"
+          }
+        }
+      }
+    },
+    "menu.noProject": {
+      "comment": "Disabled menu line shown when no project folder is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No project chosen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún proyecto elegido"
+          }
+        }
+      }
+    },
+    "menu.quit": {
+      "comment": "Menu item: quit the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit NEO"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir de NEO"
+          }
+        }
+      }
+    },
     "menu.refreshNow": {
       "comment": "Menu item: query ai-dev at once.",
       "extractionState": "manual",

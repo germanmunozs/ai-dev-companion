@@ -3,10 +3,23 @@ import NEOCore
 import SwiftUI
 import os
 
-/// Hosts NEO's face in the panel. Accessibility is added in US4 (T067).
+/// Hosts NEO's face in the panel. For VoiceOver it is one element: role button, label "NEO", value
+/// = the full status text; pressing it opens the menu (FR-019, research R6).
 final class NEOHostingView: NSHostingView<NEOFaceView> {
   /// Builds NEO's menu when it opens (research R6).
   var makeMenu: (() -> NSMenu)?
+  /// The texts for the accessibility label and value; tests pass a language bundle.
+  var statusText = StatusText()
+  /// The accessibility press action; by default it opens the menu below NEO.
+  var onPress: (() -> Void)?
+
+  private var statusValue = ""
+
+  /// Shows `status` to accessibility clients.
+  func show(_ status: NEOStatus) {
+    statusValue = statusText.full(status)
+    NSAccessibility.post(element: self, notification: .valueChanged)
+  }
 
   /// A primary click on NEO does nothing; Control-click opens the menu (R6).
   override func mouseDown(with event: NSEvent) {
@@ -21,6 +34,34 @@ final class NEOHostingView: NSHostingView<NEOFaceView> {
   private func showMenu(for event: NSEvent) {
     guard let menu = makeMenu?() else { return }
     NSMenu.popUpContextMenu(menu, with: event, for: self)
+  }
+
+  /// Opens the menu just below NEO, for the keyboard and VoiceOver.
+  func showMenuBelow() {
+    guard let menu = makeMenu?() else { return }
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY - 4), in: self)
+  }
+
+  // MARK: Accessibility
+
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .button }
+  override func accessibilityLabel() -> String? { statusText.localized("accessibility.label") }
+  override func accessibilityValue() -> Any? { statusValue }
+  override func accessibilityChildren() -> [Any]? { nil }
+
+  override func accessibilityPerformPress() -> Bool {
+    if let onPress {
+      onPress()
+    } else {
+      showMenuBelow()
+    }
+    return true
+  }
+
+  override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+    if selector == #selector(NSView.accessibilityPerformPress) { return true }
+    return super.isAccessibilitySelectorAllowed(selector)
   }
 
   /// The panel never activates the app, so the first click must reach the view.
@@ -86,6 +127,7 @@ final class NotchWindowController {
   /// Shows `status` and makes sure the panel is placed and on screen.
   func show(_ status: NEOStatus) {
     model.status = status
+    hostingView.show(status)
     // Placed once here; later placements follow screen changes (R4), not every refresh.
     if model.placement == nil { applyPlacement() }
   }

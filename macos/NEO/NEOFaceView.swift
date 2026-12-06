@@ -129,6 +129,8 @@ struct NEOFaceView: View {
         }
       }
       .environment(\.colorScheme, .dark)
+      // NEOHostingView is the one accessibility element (FR-019); the drawing adds none.
+      .accessibilityHidden(true)
     }
   }
 }

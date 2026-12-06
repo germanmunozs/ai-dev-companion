@@ -133,6 +133,9 @@ R17 (Spanish copies of the fixture READMEs) and R18.
 - **Alternatives considered**: a text field embedded in the menu (fragile keyboard focus in menus);
   a preferences window (more UI than the prototype needs; arrives with ANP-20). **Verify on hardware**:
   VoiceOver can reach a non-activating panel of an agent app (US4 scenario 3).
+- *Outcome 2026-12-06 (M8)*: VoiceOver does **not** reach the panel; it stays in the frontmost app.
+  The plan's fallback applies: the status is available through the menu only. The accessibility
+  attributes stay (tested in `NEOTests`) for a future reachable design, to be decided in ANP-32.
 
 ## R7. Running ai-dev without a shell
 

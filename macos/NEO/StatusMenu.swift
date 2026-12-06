@@ -1,30 +1,46 @@
 import AppKit
 import NEOCore
 
-/// NEO's menu (research R6, FR-021, contracts/ui-surface.md *Menu*), rebuilt each time it opens. This
-/// story adds the status line and "Refresh Now"; US4 adds the rest.
+/// NEO's menu (research R6, FR-021, contracts/ui-surface.md *Menu*), rebuilt each time it opens.
 @MainActor
 enum StatusMenu {
-  /// Builds the menu without showing it. `projectPath` is for the project line of US4.
+  /// Builds the menu without showing it. Each action is a closure, so tests can build and trigger it.
   static func makeMenu(
     for status: NEOStatus,
     projectPath: String?,
     bundle: Bundle = .main,
-    onRefresh: @escaping @MainActor () -> Void = {}
+    onRefresh: @escaping @MainActor () -> Void = {},
+    onChooseProject: @escaping @MainActor () -> Void = {},
+    onChooseFeature: @escaping @MainActor () -> Void = {},
+    onQuit: @escaping @MainActor () -> Void = {}
   ) -> NSMenu {
     let text = StatusText(bundle: bundle)
     let menu = NSMenu()
     menu.autoenablesItems = false
 
     // Plain string titles: project text can never become markup (FR-020).
-    let statusItem = NSMenuItem(title: text.menu(status), action: nil, keyEquivalent: "")
-    statusItem.isEnabled = false
-    menu.addItem(statusItem)
-
-    let refresh = ClosureMenuItem(
-      title: text.localized("menu.refreshNow"), handler: onRefresh)
-    menu.addItem(refresh)
+    menu.addItem(disabled(text.menu(status)))
+    menu.addItem(ClosureMenuItem(title: text.localized("menu.refreshNow"), handler: onRefresh))
+    menu.addItem(.separator())
+    menu.addItem(
+      ClosureMenuItem(title: text.localized("menu.chooseProject"), handler: onChooseProject))
+    let projectLine =
+      if let projectPath, !projectPath.isEmpty {
+        PlainText.truncated(PlainText.singleLine(projectPath), to: StatusText.menuLimit)
+      } else {
+        text.localized("menu.noProject")
+      }
+    menu.addItem(disabled(projectLine))
+    menu.addItem(ClosureMenuItem(title: text.localized("menu.feature"), handler: onChooseFeature))
+    menu.addItem(.separator())
+    menu.addItem(ClosureMenuItem(title: text.localized("menu.quit"), handler: onQuit))
     return menu
+  }
+
+  private static func disabled(_ title: String) -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+    item.isEnabled = false
+    return item
   }
 }
 

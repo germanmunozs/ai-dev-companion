@@ -47,11 +47,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     refresher.onStatus = { [weak controller] status in
       controller?.show(status)
     }
+    let dialogs = TargetDialogs(settings: settings, refresher: refresher)
     controller.makeMenu = { [weak refresher] in
       StatusMenu.makeMenu(
         for: refresher?.status ?? .initial,
         projectPath: settings.target.projectPath,
-        onRefresh: { refresher?.requestRefresh() })
+        onRefresh: { refresher?.requestRefresh() },
+        onChooseProject: { dialogs.chooseProject() },
+        onChooseFeature: { dialogs.chooseFeature() },
+        onQuit: { NSApplication.shared.terminate(nil) })
     }
     refresher.start()
   }
