@@ -39,7 +39,10 @@ final class NEOHostingView: NSHostingView<NEOFaceView> {
   /// Opens the menu just below NEO, for the keyboard and VoiceOver.
   func showMenuBelow() {
     guard let menu = makeMenu?() else { return }
-    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY - 4), in: self)
+    // The menu's top-left corner goes 4 pt below the view's bottom edge, which is maxY in a flipped
+    // view (`NSHostingView` is flipped).
+    let below = isFlipped ? bounds.maxY + 4 : bounds.minY - 4
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self)
   }
 
   // MARK: Accessibility

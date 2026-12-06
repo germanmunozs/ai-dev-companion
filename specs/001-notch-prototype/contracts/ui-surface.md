@@ -55,6 +55,10 @@ Dialogs activate NEO while open and give focus back to the previous app when clo
 NEO is one accessibility element: role button, label "NEO" (same in both languages), value = status
 text; pressing it with VoiceOver opens the menu (FR-019).
 
+*Outcome 2026-12-06 (M8)*: the element exists and is tested, but VoiceOver does not reach the
+non-activating panel, so a VoiceOver user cannot reach NEO or open the menu yet. A reachable design is
+left to ANP-32 (research R6 *Outcome*).
+
 ## Preferences
 
 Domain `io.github.germanmunozs.neo` (`UserDefaults`).

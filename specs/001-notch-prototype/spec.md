@@ -76,6 +76,14 @@ fixes). This is a declared, unauthenticated assertion. Resulting changes:
   for, up to the 10-second limit of FR-016). The other changes (tests for the menu, accessibility and
   single instance; Spanish copies of the fixture READMEs) are in the plan and tasks.
 
+### Session 2026-12-06 (implementation, M8)
+
+M8 showed that VoiceOver cannot reach NEO's non-activating panel, so US4 acceptance scenario 3 and the
+VoiceOver part of FR-019 are not met; the status stays available as text in NEO's menu (plan.md *Risks*
+fallback). Asked whether to approve this as an exception to constitution principle V for this
+prototype, resolved in ANP-32, the owner answered on 2026-12-06: "Sí, apruébala". This is a declared,
+unauthenticated assertion. FR-019 and US4 keep their wording; the gap is tracked in `evidence.md` and
+ANP-32.
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - NEO lives in the notch (Priority: P1)

@@ -47,7 +47,11 @@ public actor AIDevClient {
     }
     let project = URL(fileURLWithPath: projectPath, isDirectory: true)
 
-    // Locate: search again after "not found" or a launch failure.
+    // Locate: search again after "not found", a launch failure, or when the remembered file is no
+    // longer an executable (removed or replaced while NEO runs), so the reason is right at once.
+    if let remembered = executable, !AIDevLocator.isRegularExecutable(remembered.path) {
+      executable = nil
+    }
     if executable == nil { executable = locator.locate() }
     guard let executable else {
       Self.log.notice("ai-dev was not found")

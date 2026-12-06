@@ -29,6 +29,8 @@ Declared, unauthenticated assertions, with the owner's words.
 | 2026-12-06 | T025: run `sh ~/Developer/ai-dev/scripts/install.sh --version v0.5.2` (downloads the release from GitHub)? | "Sí, ejecútalo tú" |
 | 2026-12-06 | T061: M4–M7 and the wake step of M9 | ran each step with Claude; M4: "Sí, al instante"; M7: "A Reposo, B Desconocida, C Esperando revisión"; M9: "Listo, ya desperté el Mac" |
 | 2026-12-06 | T069: M8 | "1 y 2 OK, ya salí de NEO"; "VoiceOver no llega a neo, se quedo en la app de claude, los textos estan OK" |
+| 2026-12-06 | T075: approve VoiceOver not reaching NEO (US4 scenario 3, FR-019's VoiceOver part) as an exception to constitution principle V for this prototype, to be resolved in ANP-32? | "Sí, apruébala" |
+| 2026-12-06 | T073: M9 appearance and wallpaper steps | "Sí, los hago ahora"; result: "Todo negro, OK" |
 | 2026-12-05 | T002: commit the approved documents as the first commit on `main` and create branch `feature/001-notch-prototype` for this work? | "Haz commit de los cambios del árbol de trabajo con un mensaje adecuado." |
 
 ## Quality gates
@@ -88,6 +90,9 @@ Declared, unauthenticated assertions, with the owner's words.
 | G4 | T069 | 2026-12-06 | `xcodebuild … build` | Pass, 0 warnings | `** BUILD SUCCEEDED **`; `warningCount 0`, `errorCount 0` |
 | G5, G6 | T069 | 2026-12-06 | the three `grep` commands of plan.md | Pass | no matches |
 | G7 | T069 | 2026-12-06 | `xcodebuild … test` | Pass, 0 warnings | `** TEST SUCCEEDED **`; 39 passed, 0 failed; `warningCount 0`, `errorCount 0`; run twice |
+| G1–G7 | T070 | 2026-12-06 | every gate on the final tree (HEAD `cb51e5f`): lint; `swift build` and `--build-tests`; `swift test`; `xcodebuild … clean build`; the three `grep` commands; `xcodebuild … test` | Pass, 0 warnings | lint exit 0; `Build complete!`, 0 warnings; 45 + 30 package tests pass; `** BUILD SUCCEEDED **` with `warningCount 0`, `errorCount 0`; no `grep` match; `** TEST SUCCEEDED **`, 39 passed, 0 failed, 0 skipped, `warningCount 0` |
+| FR-023 / IV | T071 | 2026-12-06 | `codesign -d --entitlements - --verbose=2`, `plutil -p Info.plist`, `grep -rnE 'URLSession\|NWConnection\|import Network' macos/` | Pass for Release; see note | **Release** build (`-configuration Release`): `flags=0x10002(adhoc,runtime)` (hardened runtime on), `Signature=adhoc`, no team, one entitlement `com.apple.security.get-task-allow = true` (development signing), no App Sandbox entitlement. **Debug** build: `flags=0x2(adhoc)` (no runtime flag) and Xcode's test-manager entitlements (`get-task-allow`, temporary exceptions for `testmanagerd`). Both: `LSUIElement = true`, 0 `…UsageDescription` keys. Network `grep`: no match. `get-task-allow` must be false for notarization (ANP-29) |
+| G1–G7 | T074 | 2026-12-06 | every gate after the review fixes: `swift format --in-place` then lint; `swift build --build-tests`; `swift test`; `xcodebuild … clean build`; the three `grep` commands; `xcodebuild … test` | Pass, 0 warnings | lint exit 0; `Build complete!`; 45 + 31 package tests pass (new `removedWhileRunning`); `** BUILD SUCCEEDED **`, `warningCount 0`, `errorCount 0`; no `grep` match; `** TEST SUCCEEDED **`, 39 passed, 0 failed, 0 skipped, `warningCount 0` |
 
 ## Manual checks
 
@@ -101,7 +106,55 @@ Declared, unauthenticated assertions, with the owner's words.
 | M6 | T061 | 2026-12-06 | `cp -Rp m4a m4a-copy` before M4; `diff -r m4a-copy m4a` after the session (NEO queried `m4a` for several minutes) | quickstart M6 | Only `specs/implemented/workflow-state.json` differs: `state` implemented → approved and one human gate (`implemented → approved`, `decided_at` 2026-12-06T17:58:51Z = 14:58:51 local, reason "M4 test"), i.e. the owner's own approval | Pass | — |
 | M7 | T061 | 2026-12-06 | Owner took screenshots of the three faces (feature `implemented`, `draft`, `999-no-existe` of sample `m7`); the faces were cropped without the menu text, converted to gray with `sips --matchTo` (Generic Gray profile), shuffled and sent to the owner as A, B, C | quickstart M7 | Owner: "A Reposo, B Desconocida, C Esperando revisión" — all three correct (A idle, B unknown, C awaiting review). The full screenshots also show the Spanish menu: "implemented espera tu revisión", "draft está en draft: nada que hacer", "999-no-existe no existe en este proyecto", "Actualizar ahora" | Pass (3 of 3) | [A](evidence/m7-face-A-gray.png), [B](evidence/m7-face-B-gray.png), [C](evidence/m7-face-C-gray.png), [1](evidence/m7-1-awaiting-review-menu-es.png), [2](evidence/m7-2-idle-menu-es.png), [3](evidence/m7-3-unknown-menu-es.png) |
 | M8 | T069 | 2026-12-06 | With NEO in Spanish (the Mac's language) and sample `m8`: (1) Choose Project… → `m8`; (2) Feature… → `implemented`, OK, and Cancel; (3) Quit NEO, then reopen; (4) VoiceOver (Cmd+F5), try to reach NEO; (5) read every menu item and dialog | quickstart M8 | (1, 2) owner: "OK": the path shows in the menu, the status changes at once, focus returns to the previous app after each dialog, Cancel keeps the id. (3) no NEO process after "Salir de NEO"; preferences hold `m8` and `implemented`; reopened at 15:26:09.887, "Status awaitingReview" at 15:26:09.927. (4) owner: "VoiceOver no llega a neo, se quedo en la app de claude": VoiceOver cannot reach NEO's non-activating panel of an agent app. (5) owner: "los textos estan OK" | Pass with limitation: VoiceOver does not reach NEO (plan.md *Risks* fallback applied, see *Deviations*) | — |
-| M9 | T019, T061 | 2026-12-05 | Second-launch step only (T019): `open -n -W NEO.app` while NEO ran | quickstart M9 | The second instance quit by itself (`open -W` returned, exit 0; one NEO process, pid 23833); log category `app`: "Another NEO is already running; this instance quits". Wake step (T061, 2026-12-06): owner put the Mac to sleep; `pmset -g log`: sleep 15:10:19, full wake 15:10:31; NEO log: 15:10:31.561 `layout` "Received NSWorkspaceDidWakeNotification", 15:10:31.562 `app` "Refreshing after wake", 15:10:31.599 "Status unknown" (feature `999-no-existe`), not at the next 30 s cycle; NEO re-placed after the wake's screen changes. Appearance and wallpaper steps not run yet | Partial (second launch and wake pass) | — |
+| M9 | T019, T061 | 2026-12-05 | Second-launch step only (T019): `open -n -W NEO.app` while NEO ran | quickstart M9 | The second instance quit by itself (`open -W` returned, exit 0; one NEO process, pid 23833); log category `app`: "Another NEO is already running; this instance quits". Wake step (T061, 2026-12-06): owner put the Mac to sleep; `pmset -g log`: sleep 15:10:19, full wake 15:10:31; NEO log: 15:10:31.561 `layout` "Received NSWorkspaceDidWakeNotification", 15:10:31.562 `app` "Refreshing after wake", 15:10:31.599 "Status unknown" (feature `999-no-existe`), not at the next 30 s cycle; NEO re-placed after the wake's screen changes. Appearance and wallpaper steps (T073, 2026-12-06): NEO restarted at 15:45:36 from the build with the review fixes; the owner switched Dark → Light → Dark in System Settings > Appearance and set a light and a dark wallpaper; owner: "Todo negro, OK" (NEO's area stayed black in every case) | Pass | — |
+
+## Traceability (T072)
+
+| Requirement | Proved by |
+|---|---|
+| FR-001 | `NotchLayoutTests` (wing invariants); M1 |
+| FR-002 | `PillLayoutTests` (pill size, top, centering, fallback height); M2 (lid closed) |
+| FR-003 | `PillLayoutTests` (display choice cases); M2 |
+| FR-004 | M1 (Spaces, full-screen apps, hidden menu bar) |
+| FR-005 | `PillLayoutTests` (invariants table: never off-screen); M2 (every relayout within 0.53 s) |
+| FR-006 | M3 (clicks pass through, NEO never active); M8 (focus returns after each dialog) |
+| FR-007 | M3 (no Dock icon, not in Command-Tab); T071 (`LSUIElement = true`) |
+| FR-008 | Code review (public AppKit/SwiftUI/Foundation/CoreGraphics only); T071 |
+| FR-009 | `SingleInstanceTests`; M9 second-launch step |
+| FR-010 | `AIDevClientTests.queryArgv` (exact argv); `AIDevClientTests.realCases`; G5/G6 |
+| FR-011 | `ProcessRunnerTests.argvExact`, `argvNewline`; G5 |
+| FR-012 | `AIDevLocatorTests`; `AIDevClientTests.notFoundThenFound`; M5 |
+| FR-013 | `SemanticVersionTests`; `AIDevReportsTests` (version cases); `AIDevClientTests.versions`, `versionCached` |
+| FR-014 | `AIDevReportsTests`; `StateEngineTests`; `AIDevClientTests.realCases`, `idMismatch`, `unreadableQueries` |
+| FR-015 | `StatusRefresherTests`; M4 (30 s cycle and "Refresh Now"); M9 wake step |
+| FR-016 | `ProcessRunnerTests.timeout`, `killAfterGrace`; `AIDevClientTests.queryTimeout` |
+| FR-017 | G5 third `grep`; `AIDevClientTests.queryArgv`; M6 |
+| FR-018 | `PlaceholderFace` (three drawings); M7 (3 of 3) |
+| FR-019 | `StatusMenuTests`, `AccessibilityTests`; M8. **VoiceOver part not met**: VoiceOver does not reach the panel (plan fallback, *Deviations*) |
+| FR-020 | `PlainTextTests`; `StatusTextTests.plainText`; `StatusMenuTests.sanitized`, `projectLine` |
+| FR-021 | `StatusMenuTests` (full menu, both languages, actions); M8 |
+| FR-022 | `ObservationSettingsTests`; `StatusRefresherTests.updateTarget`; M8 (choose, quit, restart) |
+| FR-023 | T071 (no sandbox, no usage keys, no network API); G5 |
+| FR-024 | `StatusTextTests`, `StatusMenuTests`, `LocalizationCatalogTests`; M7/M8 screenshots and owner's Spanish pass |
+| SC-001 | M1 (placed 0.15 s after launch; every check visible) |
+| SC-002 | M2 (10 changes, 6 logged bursts, each relayout 0.22–0.53 s) |
+| SC-003 | M3 |
+| SC-004 | `StateEngineTests.endToEnd` (9 real cases); `AIDevClientTests.realCases` through the fake replaying real outputs; M4/M7 against the live ai-dev |
+| SC-005 | M4 (1.5 s by the cycle; "Refresh Now" observed instant by the owner) |
+| SC-006 | M5 (under 1 s); `AIDevClientTests.versions` (too old → *Unknown* reason) |
+| SC-007 | M6 (`diff -r`); `AIDevClientTests.projectUnchanged`; `ProcessRunnerTests.noFileCreated`; G5 |
+| SC-008 | M7 (3 of 3) |
+
+## Code review (T074)
+
+`/code-review` at high effort on the branch `feature/001-notch-prototype` against `dev`, 2026-12-06.
+
+| # | Severity | Finding | Resolution |
+|---|---|---|---|
+| 1 | important | `ProcessRunner`: after a stream passed the 1 MiB cap its bytes were still appended until the run ended, so a grandchild holding the pipe could grow NEO's memory without bound for up to `drainGrace` | Fixed: `Buffers` keeps at most `limit + 1` bytes per stream and drops the rest; the `ProcessRunnerTests` overflow cases still pass |
+| 2 | nit | `AIDevClient`: when ai-dev was removed while NEO ran, the next refresh said "Could not read the ai-dev version" (or "exit code -1"), and "not found" came only 30 s later | Fixed: the Locate step forgets a remembered path that is no longer a regular executable and searches again in the same refresh. Test first: `AIDevClientTests.removedWhileRunning` failed before the fix and passes after |
+| 3 | nit | `NEOHostingView.showMenuBelow` anchored the menu at `bounds.minY - 4`, the top edge in the flipped `NSHostingView` | Fixed: uses `bounds.maxY + 4` when flipped. Not checkable by hand yet (VoiceOver cannot reach NEO, M8) |
+| 4 | nit | A feature id starting with `-` (for example `--help`) is read by ai-dev as an option, not as an id; NEO stays read-only and shows *Unknown* with a misleading reason | **Open, owner decision**: ai-dev v0.5.2 accepts `--` (`workflow state --format json -- --help` → `feature_unknown`, exit 1), but adding it changes the argv contract (FR-010, contracts/ai-dev-consumption.md, the fixtures' `argv`, the fake) and v0.4.0 support is unverified |
 
 ## Task log
 
@@ -125,13 +178,13 @@ Evidence for tasks that are not gates or manual checks.
 | Date | Task | What changed and why | Document updated |
 |---|---|---|---|
 | 2026-12-05 | T004 | `Package.swift` declares no test targets yet: SwiftPM warns about a target without sources and G2 allows no warning. `NEOCoreTests` is declared by T011 and `AIDevClientTests` by T036, together with their first test file | tasks.md T004, T011, T036 |
-| 2026-12-05 | T007 | Xcode disables the Hardened Runtime when it signs ad hoc (build note "Disabling hardened runtime with ad-hoc codesigning"): the setting is on, but the local signature has no runtime flag until ANP-29 gives a signing identity. T071 expects the flag; open for the owner to decide before T071 | research.md R1 *Outcome*, plan.md *Constraints* |
-| 2026-12-05 | T011, T012 | Rectangles in `NEOCore` are a `LayoutRect` of `Double`s, not `CGRect`: with only `import Foundation` (CLAUDE.md §6) `CGRect` has no `Equatable` conformance, which lives in CoreGraphics. The app converts `CGRect` ↔ `LayoutRect` in `ScreenReader.swift` | data-model.md unchanged (field names kept); this row |
+| 2026-12-05 | T007 | Xcode disables the Hardened Runtime when it signs ad hoc (build note "Disabling hardened runtime with ad-hoc codesigning"): the setting is on, but the local signature has no runtime flag until ANP-29 gives a signing identity. T071 expects the flag; open for the owner to decide before T071. **Resolved by T071 (2026-12-06)**: only Debug builds lack the flag; the Release build carries it (`flags=0x10002(adhoc,runtime)`). Its `get-task-allow = true` entitlement goes with ANP-29 | research.md R1 *Outcome* and *Outcome (T071)*, plan.md *Constraints* |
+| 2026-12-05 | T011, T012 | Rectangles in `NEOCore` are a `LayoutRect` of `Double`s, not `CGRect`: with only `import Foundation` (CLAUDE.md §6) `CGRect` has no `Equatable` conformance, which lives in CoreGraphics. The app converts `CGRect` ↔ `LayoutRect` in `ScreenReader.swift` | data-model.md *ScreenDescriptor and Placement* (T073) |
 | 2026-12-05 | T011, T012 | The notch's edges are `frame.minX + auxiliaryTopLeft.width` and `frame.maxX − auxiliaryTopRight.width`: only the auxiliary areas' widths are used, so the result does not depend on the coordinate space `NSScreen` reports them in. Pinned by a test; still checked on hardware in M1/M2 | research.md R3 *Amended* |
 | 2026-12-05 | T018 | The first G5 `grep` searched `macos/NEOKit/.build` (SwiftPM build products, git-ignored), which matched `zsh`/`-c` in generated build manifests. It now excludes `.build` | plan.md G5 command |
-| 2026-12-05 | T021 | The pill's bottom corners use `cornerRadius = h / 2` (a half-stadium hanging from the top edge); the documents fix the wing's radius (`h / 3`) but not the pill's | this row |
-| 2026-12-06 | T034, T044 | data-model's *Observation* is the Swift type `ObservationResult`: a type named `Observation` in `NEOCore` hides Swift's `Observation` module, and the `@Observable` macro in the app then fails to expand (`'Observable' is not a member type of enum 'NEOCore.Observation'`) | this row; data-model.md keeps the concept's name |
+| 2026-12-05 | T021 | The pill's bottom corners use `cornerRadius = h / 2` (a half-stadium hanging from the top edge); the documents fix the wing's radius (`h / 3`) but not the pill's | data-model.md, research.md R4 (T073) |
+| 2026-12-06 | T034, T044 | data-model's *Observation* is the Swift type `ObservationResult`: a type named `Observation` in `NEOCore` hides Swift's `Observation` module, and the `@Observable` macro in the app then fails to expand (`'Observable' is not a member type of enum 'NEOCore.Observation'`) | data-model.md *Observation* (T073; the concept keeps its name) |
 | 2026-12-06 | T036 | Tests that need a child that ends on a foreign signal or ignores SIGTERM use `/bin/sleep` (signalled by the test, or stopped with SIGSTOP so SIGTERM stays pending and only SIGKILL ends it) instead of `#!/bin/sh` scripts, which the G5 `grep` flags | this row |
-| 2026-12-06 | T052, T058 | `StatusMenu.makeMenu(for:projectPath:bundle:onRefresh:)` takes the "Refresh Now" action as a closure (default: nothing), so tests can trigger it | this row |
-| 2026-12-06 | T057 | Each published status is logged in category `app` (state public; feature id and reason `.private`), so M4/M9 timings come from the log | this row |
-| 2026-12-06 | T069 | M8 showed that VoiceOver cannot reach NEO (a non-activating panel of an agent app; VoiceOver stayed in the frontmost app). plan.md *Risks* fallback applied: the status is exposed through the menu (its first, disabled line), which needs no code change. NEO's accessibility attributes (role button, label "NEO", value = status, press opens the menu) stay and are tested, but no VoiceOver user can reach them yet, so US4 acceptance scenario 3 and FR-019's VoiceOver part are **not met** in this prototype. A reachable design (for example a menu bar status item, or a global way to focus NEO) needs a decision and belongs to ANP-32 | research.md R6 *Outcome*; this row |
+| 2026-12-06 | T052, T058 | `StatusMenu.makeMenu(for:projectPath:bundle:onRefresh:)` takes the "Refresh Now" action as a closure (default: nothing), so tests can trigger it. T062–T069 added the other actions the same way | research.md R6 (T073) |
+| 2026-12-06 | T057 | Each published status is logged in category `app` (state public; feature id and reason `.private`), so M4/M9 timings come from the log | research.md R19 (T073) |
+| 2026-12-06 | T069 | M8 showed that VoiceOver cannot reach NEO (a non-activating panel of an agent app; VoiceOver stayed in the frontmost app). plan.md *Risks* fallback applied: the status is exposed through the menu (its first, disabled line), which needs no code change. NEO's accessibility attributes (role button, label "NEO", value = status, press opens the menu) stay and are tested, but no VoiceOver user can reach them yet, so US4 acceptance scenario 3 and FR-019's VoiceOver part are **not met** in this prototype. A reachable design (for example a menu bar status item, or a global way to focus NEO) needs a decision and belongs to ANP-32 | research.md R6 *Outcome*; plan.md *Risks* (T073) |

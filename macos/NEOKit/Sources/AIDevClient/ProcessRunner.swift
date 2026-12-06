@@ -62,18 +62,22 @@ public actor ProcessRunner {
 
     init(limit: Int) { self.limit = limit }
 
-    /// Appends `data`; false when the stream is now over the limit.
+    /// Appends `data`; false when the stream is now over the limit. Bytes past the limit plus one
+    /// byte are dropped, so a child (or a grandchild holding the pipe) cannot grow memory without
+    /// bound while the run ends.
     func append(_ data: Data, to stream: Stream) -> Bool {
       lock.withLock {
         switch stream {
-        case .output:
-          output.append(data)
-          return output.count <= limit
-        case .error:
-          error.append(data)
-          return error.count <= limit
+        case .output: Self.append(data, to: &output, limit: limit)
+        case .error: Self.append(data, to: &error, limit: limit)
         }
       }
+    }
+
+    private static func append(_ data: Data, to buffer: inout Data, limit: Int) -> Bool {
+      let room = max(0, limit + 1 - buffer.count)
+      buffer.append(data.prefix(room))
+      return buffer.count <= limit
     }
 
     var contents: (output: Data, error: Data) {

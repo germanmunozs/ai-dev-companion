@@ -171,6 +171,18 @@ struct AIDevClientTests {
     #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
   }
 
+  @Test("ai-dev removed while NEO runs is reported as not found in the same refresh")
+  func removedWhileRunning() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let client = setup.client()
+    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    try FileManager.default.removeItem(at: setup.installed)
+    #expect(await client.observe(setup.target("draft")) == .aiDevNotFound)
+    try setup.install()
+    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+  }
+
   @Test("the version is read once per path, size and modification date")
   func versionCached() async throws {
     let setup = try Setup()

@@ -48,6 +48,11 @@ R17 (Spanish copies of the fixture READMEs) and R18.
   hardened runtime with ad-hoc codesigning"): `ENABLE_HARDENED_RUNTIME = YES` is set, but the local
   build's signature has no runtime flag until a signing identity exists (ANP-29). This affects T071 and
   is open for the owner to decide before T071 runs.
+- **Outcome (T071, 2026-12-06)**: the note above holds only for the **Debug** configuration. A Release
+  build signed ad hoc carries the runtime flag (`codesign -dv`: `flags=0x10002(adhoc,runtime)`), no App
+  Sandbox, and a single entitlement, `com.apple.security.get-task-allow = true`, which Xcode adds to
+  locally signed builds; ANP-29 (Developer ID, notarization) removes it. Debug builds keep no runtime flag
+  plus Xcode's test-manager entitlements. Evidence: `evidence.md`, T071.
 
 ## R2. Window: type, level and behavior
 
@@ -94,7 +99,7 @@ R17 (Spanish copies of the fixture READMEs) and R18.
   ambiguous and FR-003 now says "primary"), as FR-003 states. On a display
   without a notch NEO is a pill centered at the top, `2.2 × h` wide and `h` high, where `h` is the menu
   bar height (`frame.maxY − visibleFrame.maxY`, or `NSStatusBar.system.thickness` when the menu bar is
-  hidden). The app recomputes the layout on `NSApplication.didChangeScreenParametersNotification` and on
+  hidden); its bottom corners use radius `h / 2` (*amended 2026-12-05*, T021). The app recomputes the layout on `NSApplication.didChangeScreenParametersNotification` and on
   `NSWorkspace.didWakeNotification`, coalescing bursts with a 0.2 s delay, well inside FR-005's 2 s.
 - **Rationale**: The notification covers connect, disconnect, arrangement, resolution and scaling
   changes; a closed lid removes the built-in display from `NSScreen.screens`, so the same rule moves
@@ -126,7 +131,8 @@ R17 (Spanish copies of the fixture READMEs) and R18.
   role button, label "NEO" and value equal to the status text (FR-019); its menu is its press action.
   *Amended 2026-12-05*: `StatusMenu` builds the menu with a function that returns it without showing it
   (items, order, titles, enabled state), and the hosting view exposes its accessibility attributes from
-  the status it shows, so `NEOTests` checks both; opening the menu by a click, the dialogs, focus and
+  the status it shows, so `NEOTests` checks both; menu actions are closures passed to that function
+  (*amended 2026-12-06*, T052/T058), so tests can trigger them; opening the menu by a click, the dialogs, focus and
   VoiceOver speech stay manual checks (M8).
 - **Rationale**: Native controls are accessible and localizable for free; menu item titles are plain
   strings, so project text cannot inject formatting (FR-020).
@@ -312,7 +318,9 @@ R17 (Spanish copies of the fixture READMEs) and R18.
 
 - **Decision**: `os.Logger` with subsystem `io.github.germanmunozs.neo` and categories `aidev`,
   `layout`, `app`. Paths and feature ids are logged with `.private`; ai-dev's standard error is logged
-  only on failure, truncated to 512 bytes, `.private`.
+  only on failure, truncated to 512 bytes, `.private`. *Amended 2026-12-06* (T057): each published
+  status is logged in category `app` (state public; feature id and reason `.private`), so manual
+  checks can be timed from the log.
 - **Rationale**: Diagnosable without leaking project contents (constitution IV).
 - **Alternatives considered**: `print` (not filtered or redacted).
 
