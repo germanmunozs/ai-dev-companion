@@ -1,0 +1,48 @@
+#!/bin/sh
+# Fake ai-dev for NEO's integration tests (research R17, contracts/fixtures-and-fake.md).
+# Replays fixture case directories; writes nothing except to standard output, standard
+# error and the optional FAKE_AIDEV_ARGV_LOG, never inside the working directory.
+
+if [ -n "${FAKE_AIDEV_ARGV_LOG:-}" ]; then
+	for arg in "$@"; do
+		printf '%s\n' "$arg" >>"$FAKE_AIDEV_ARGV_LOG"
+	done
+	printf '\n' >>"$FAKE_AIDEV_ARGV_LOG"
+fi
+
+if [ -n "${FAKE_AIDEV_DELAY:-}" ]; then
+	sleep "$FAKE_AIDEV_DELAY"
+fi
+
+usage() {
+	echo "Usage: ai-dev (fake) version --format json | workflow state --format json <feature-id>" >&2
+	exit 2
+}
+
+# Writes the case's stdout and stderr unchanged, then exits with its code.
+replay() {
+	[ -d "$1" ] || usage
+	cat "$1/stdout"
+	cat "$1/stderr" >&2
+	exit "$(cat "$1/exit")"
+}
+
+if [ $# -eq 3 ] && [ "$1" = "version" ] && [ "$2" = "--format" ] && [ "$3" = "json" ]; then
+	replay "${FAKE_AIDEV_VERSION_CASE:?FAKE_AIDEV_VERSION_CASE is not set}"
+fi
+
+if [ $# -eq 5 ] && [ "$1" = "workflow" ] && [ "$2" = "state" ] && [ "$3" = "--format" ] &&
+	[ "$4" = "json" ]; then
+	cases="${FAKE_AIDEV_CASES:?FAKE_AIDEV_CASES is not set}"
+	id="$5"
+	# No path traversal: these ids never name a case directory.
+	case "$id" in
+	"" | . | .. | */*) replay "$cases/feature-unknown" ;;
+	esac
+	if [ -d "$cases/$id" ]; then
+		replay "$cases/$id"
+	fi
+	replay "$cases/feature-unknown"
+fi
+
+usage

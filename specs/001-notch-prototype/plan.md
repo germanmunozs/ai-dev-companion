@@ -51,8 +51,8 @@ manual hardware checks recorded in `evidence.md` per [quickstart.md](quickstart.
 within 30 s of a change, within 2 s of "Refresh Now" chosen while no query is running.
 
 **Constraints**: no shell; no ai-dev file access; no network; no extra permissions; no App Sandbox,
-Hardened Runtime on (`ENABLE_HARDENED_RUNTIME = YES`; Xcode leaves the runtime flag out of ad-hoc
-signatures, see research R1 *Outcome*); ad-hoc signing ("Sign to Run Locally") until ANP-29; at most one ai-dev process at
+Hardened Runtime on (`ENABLE_HARDENED_RUNTIME = YES`; Release ad-hoc builds carry the runtime flag,
+Debug builds do not, see research R1 *Outcome (T071)*); ad-hoc signing ("Sign to Run Locally") until ANP-29; at most one ai-dev process at
 a time, 10 s timeout, 1 MiB output cap; no animation in this feature. Idle budget (CPU < 1 %, memory
 < 150 MB) is measured in ANP-10, not here, but nothing in this design runs between refreshes.
 
@@ -84,6 +84,19 @@ found two more: menu contents, accessibility attributes and the single-instance 
 only checked by hand (VII), and the fixture READMEs had no Spanish copy (public documentation rule).
 Both resolved with the owner's approval the same day.
 
+**G10 re-check against the finished code (T075, 2026-12-06)**, HEAD `cb51e5f` plus the Phase 7 documents:
+
+| Principle | Status | Evidence in the code |
+|---|---|---|
+| I | Pass | Every task T001–T072 traced to the spec; deviations written back (T073, `evidence.md` *Deviations*). |
+| II | Pass | `AIDevClient` runs only `version --format json` and `workflow state --format json <id>`; the only file-system checks are "does the project folder exist" and the locator's "is this a regular executable"; G5/G6 `grep`s find no ai-dev file path; M6 shows NEO changed nothing in a project. Every failure maps to *Unknown* (`AIDevClientTests`, M5). |
+| III | Pass | No `approve`, `abandon` or `agent run` in `macos/` (G5 third `grep`); no action changes ai-dev state. |
+| IV | Pass | `ProcessRunner` uses `Process` with `executableURL` and an argv array only, 10 s timeout, 1 MiB cap; no shell (G5); `PlainText` sanitizes project text; logs redact ids, paths and standard error (`.private`); no network API, no usage-description key, no sandbox, Hardened Runtime in Release (T071). |
+| V | **Pass with approved exception** | Native stack, no Dock icon, non-activating panel, click-through (M3); shapes tell the states apart (M7, 3 of 3 in gray); English and Spanish catalog (`LocalizationCatalogTests`, M8); no animation. But the "text equivalent for screen readers" is not reachable: VoiceOver does not reach NEO (M8), so US4 scenario 3 and FR-019's VoiceOver part are not met. Exception approved by the owner on 2026-12-06 ("Sí, apruébala"; spec *Clarifications*, session 2026-12-06): accepted for the prototype, resolved in ANP-32. |
+| VI | Pass | No third-party dependency; three states; no watch client, no preferences window. |
+| VII | Pass | 45 + 31 package tests and 39 app tests; real fixtures and the fake ai-dev; hardware behavior covered by M1–M9 with evidence (M9 appearance and wallpaper steps still to run). |
+| VIII | Pass | `/code-review` (high) ran on the branch (T074): 4 findings, 3 fixed with gates re-run, 1 (`--` before the feature id) waits for the owner because it changes the argv contract; recorded in `evidence.md` *Code review (T074)*. |
+
 ## Quality Gates
 
 | Gate | How it is run or evidenced | Pass condition |
@@ -103,7 +116,7 @@ Static checks for G5 and G6 (each must print nothing). The third one backs FR-01
 names a state-changing ai-dev command.
 
 ```bash
-grep -rnE '/bin/(ba|z)?sh|zsh|osascript|NSAppleScript|"-c"' macos/
+grep -rnE --exclude-dir=.build '/bin/(ba|z)?sh|zsh|osascript|NSAppleScript|"-c"' macos/
 grep -rnE 'workflow-state\.json|\.ai-dev/' macos/NEO macos/NEOKit/Sources
 grep -rnE '"(approve|abandon|agent)"' macos/NEO macos/NEOKit/Sources
 ```
@@ -198,7 +211,7 @@ Dependencies point inward: app → `AIDevClient` → `NEOCore`.
 | Spanish texts read unnaturally | Low | Written by Claude, checked by the owner (a Spanish speaker) in M8; ANP-33 reviews the translation. |
 | Window level not above full-screen apps or the hidden menu bar | Medium | Single constant to tune; checked in M1 (R2). |
 | Auxiliary-area coordinates differ from the assumption | Medium | Conversion isolated and unit-tested; alignment checked on hardware in M1 (R3). |
-| VoiceOver cannot reach a non-activating panel | Low | Checked in M8; fallback: expose the status through the menu only and record the limitation. |
+| VoiceOver cannot reach a non-activating panel | Low | Checked in M8; fallback: expose the status through the menu only and record the limitation. **Happened** (M8, 2026-12-06): fallback applied, US4 scenario 3 not met, decision moved to ANP-32 (research R6 *Outcome*). |
 | ai-dev release not installable (network, GitHub) | Low | Fixtures can be captured later; unit tests run on synthetic cases meanwhile, and the gap is reported. |
 
 ## Complexity Tracking

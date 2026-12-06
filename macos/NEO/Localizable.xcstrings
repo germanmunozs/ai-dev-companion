@@ -1,0 +1,420 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "accessibility.label": {
+      "comment": "VoiceOver label of NEO; the same in every language.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO"
+          }
+        }
+      }
+    },
+    "dialog.cancel": {
+      "comment": "Button: keep the current feature id.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "dialog.choose": {
+      "comment": "Folder picker prompt button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir"
+          }
+        }
+      }
+    },
+    "dialog.feature.message": {
+      "comment": "Message of the feature dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the feature id, for example 004-login."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el id de la feature, por ejemplo 004-login."
+          }
+        }
+      }
+    },
+    "dialog.feature.title": {
+      "comment": "Title of the feature dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature to observe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature a observar"
+          }
+        }
+      }
+    },
+    "dialog.ok": {
+      "comment": "Button: save the typed feature id.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceptar"
+          }
+        }
+      }
+    },
+    "menu.chooseProject": {
+      "comment": "Menu item: open the folder picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Project…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir proyecto…"
+          }
+        }
+      }
+    },
+    "menu.feature": {
+      "comment": "Menu item: open the dialog to type the feature id.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature…"
+          }
+        }
+      }
+    },
+    "menu.noProject": {
+      "comment": "Disabled menu line shown when no project folder is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No project chosen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún proyecto elegido"
+          }
+        }
+      }
+    },
+    "menu.quit": {
+      "comment": "Menu item: quit the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit NEO"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir de NEO"
+          }
+        }
+      }
+    },
+    "menu.refreshNow": {
+      "comment": "Menu item: query ai-dev at once.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh Now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar ahora"
+          }
+        }
+      }
+    },
+    "reason.aiDevFailed": {
+      "comment": "Unknown status: ai-dev failed. %@ = exit code.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev failed (exit code %@)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev falló (código de salida %@)"
+          }
+        }
+      }
+    },
+    "reason.aiDevNotFound": {
+      "comment": "Unknown status: no ai-dev executable was found.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev was not found"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ai-dev"
+          }
+        }
+      }
+    },
+    "reason.aiDevTooOld": {
+      "comment": "Unknown status: ai-dev is too old. %@ = ai-dev's version string, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev %@ is older than v0.4.0"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev %@ es anterior a v0.4.0"
+          }
+        }
+      }
+    },
+    "reason.aiDevVersionUnreadable": {
+      "comment": "Unknown status: the ai-dev version could not be read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the ai-dev version"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer la versión de ai-dev"
+          }
+        }
+      }
+    },
+    "reason.featureUnknown": {
+      "comment": "Unknown status: ai-dev does not know the feature. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ does not exist in this project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no existe en este proyecto"
+          }
+        }
+      }
+    },
+    "reason.nothingChosen": {
+      "comment": "Unknown status: no project or feature chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a project and a feature"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un proyecto y una feature"
+          }
+        }
+      }
+    },
+    "reason.projectFolderMissing": {
+      "comment": "Unknown status: the chosen folder does not exist or is not a directory.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project folder not found"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encuentra la carpeta del proyecto"
+          }
+        }
+      }
+    },
+    "reason.stateInvalid": {
+      "comment": "Unknown status: the feature's workflow state is invalid. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workflow state of %@ is invalid"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado de workflow de %@ no es válido"
+          }
+        }
+      }
+    },
+    "reason.timedOut": {
+      "comment": "Unknown status: ai-dev did not answer in time.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev did not respond"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no respondió"
+          }
+        }
+      }
+    },
+    "reason.unreadableOutput": {
+      "comment": "Unknown status: ai-dev's output could not be read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev returned output NEO cannot read"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev devolvió una salida que NEO no puede leer"
+          }
+        }
+      }
+    },
+    "status.awaitingReview": {
+      "comment": "Status: the observed feature waits for a human review. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is waiting for your review"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ espera tu revisión"
+          }
+        }
+      }
+    },
+    "status.idle": {
+      "comment": "Status: nothing needs attention. %1$@ = feature id, %2$@ = ai-dev workflow state, both verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is %2$@ — nothing to do"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ está en %2$@: nada que hacer"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

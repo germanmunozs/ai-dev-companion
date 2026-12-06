@@ -167,6 +167,9 @@ xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS
 xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' test
 ```
 
+- `scripts/ci-gates.sh` runs gates G1–G7 in order and stops at the first failure; CI
+  (`.github/workflows/ci.yml`, runner `xcode-27`, Xcode 27.2) runs the same script on every pull request
+  into `dev` or `main`.
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
 - Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.
@@ -184,7 +187,7 @@ installed with the Claude integration: the steps are the skills in `.claude/skil
    `/speckit-tasks`; run `/speckit-analyze` before implementing.
 3. `tasks.md` puts tests before implementation; mark each task `[X]` when done, with evidence.
 4. `/speckit-implement`, task by task. Claude Code is the implementer.
-5. Independent review (e.g. `/code-review`) before proposing a pull request.
+5. Independent review (e.g. `/code-review`) before proposing a pull request into `dev` (§11).
 
 - `.specify/feature.json` names the current feature directory (local state, git-ignored by Spec Kit), so
   branch names do not need Spec Kit's `NNN-slug` pattern.
@@ -209,7 +212,16 @@ installed with the Claude integration: the steps are the skills in `.claude/skil
 - Code, comments, identifiers, commit messages, specs and this file: **English**.
 - Public docs (`README`, `CHANGELOG`, `CONTRIBUTING`, `SECURITY`, `docs/`): English **and** a `.es.md`
   Spanish translation, changed together in the same commit.
-- Branches: `feature/<NNN>-<slug>` or `bugfix/<NNN>-<slug>`. The repo has no remote yet.
+- Remote: `origin` = `https://github.com/germanmunozs/ai-dev-companion` (**public**: everything pushed,
+  commit metadata included, is visible to anyone).
+- Branching: **git flow** (git-flow-next, classic preset), set up on 2026-12-05. Its configuration lives in
+  each clone's `.git/config`; a new clone runs
+  `git flow init --preset=classic --main main --develop dev --feature feature/ --bugfix bugfix/ --release release/ --hotfix hotfix/ --support support/ --tag v`.
+  - `main`: released versions only, tagged `v<version>` when a release or hotfix finishes.
+  - `dev`: integration branch and GitHub's default branch; pull requests target `dev`.
+  - `feature/<NNN>-<slug>` and `bugfix/<NNN>-<slug>` start from `dev`; `release/<version>` starts from
+    `dev` and finishes into `main` and `dev`; `hotfix/<version>` starts from `main`.
+  - `main` and `dev` start at the bootstrap commit (spec 001 Phase 1); nothing has been released yet.
 - Commits: Conventional Commits with references, e.g. `feat(macos): draw NEO over the notch (ANP-7, 001 T004)`.
 - Do not commit, push, merge or rebase unless the user asks (global rule). Never commit secrets,
   signing identities, provisioning profiles or notarization credentials.
