@@ -13,6 +13,7 @@ let package = Package(
     .target(name: "NEOCore"),
     .target(name: "AIDevClient", dependencies: ["NEOCore"]),
     .testTarget(name: "NEOCoreTests", dependencies: ["NEOCore"]),
+    .testTarget(name: "AIDevClientTests", dependencies: ["AIDevClient", "NEOCore"]),
   ],
   swiftLanguageModes: [.v6]
 )

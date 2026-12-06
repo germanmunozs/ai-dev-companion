@@ -21,6 +21,7 @@ enum NEOApp {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var windowController: NotchWindowController?
+  private var refresher: StatusRefresher?
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     if AppEnvironment.isTestHost(ProcessInfo.processInfo.environment) {
@@ -32,10 +33,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       NSApplication.shared.terminate(nil)
       return
     }
-    // US1: NEO appears with the *Unknown* face until a status is read (US3).
+    // NEO appears with the *Unknown* face at once, then shows each status ai-dev reports (US3).
     let controller = NotchWindowController()
     windowController = controller
     controller.show(.initial)
+
+    let client = AIDevClient()
+    let settings = ObservationSettings()
+    let refresher = StatusRefresher(settings: settings) { target in
+      await client.observe(target)
+    }
+    self.refresher = refresher
+    refresher.onStatus = { [weak controller] status in
+      controller?.show(status)
+    }
+    controller.makeMenu = { [weak refresher] in
+      StatusMenu.makeMenu(
+        for: refresher?.status ?? .initial,
+        projectPath: settings.target.projectPath,
+        onRefresh: { refresher?.requestRefresh() })
+    }
+    refresher.start()
   }
 }
 

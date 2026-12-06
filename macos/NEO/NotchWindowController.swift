@@ -5,8 +5,23 @@ import os
 
 /// Hosts NEO's face in the panel. Accessibility is added in US4 (T067).
 final class NEOHostingView: NSHostingView<NEOFaceView> {
-  /// A primary click on NEO does nothing in US1; the menu arrives with US4.
-  override func mouseDown(with event: NSEvent) {}
+  /// Builds NEO's menu when it opens (research R6).
+  var makeMenu: (() -> NSMenu)?
+
+  /// A primary click on NEO does nothing; Control-click opens the menu (R6).
+  override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) { showMenu(for: event) }
+  }
+
+  /// A secondary click opens the menu (R6).
+  override func rightMouseDown(with event: NSEvent) {
+    showMenu(for: event)
+  }
+
+  private func showMenu(for event: NSEvent) {
+    guard let menu = makeMenu?() else { return }
+    NSMenu.popUpContextMenu(menu, with: event, for: self)
+  }
 
   /// The panel never activates the app, so the first click must reach the view.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -17,6 +32,7 @@ final class NEOHostingView: NSHostingView<NEOFaceView> {
 final class NotchWindowController {
   private let panel = NotchPanel()
   private let model = NotchViewModel()
+  private let hostingView: NEOHostingView
   private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
   private var pendingRelayout: Task<Void, Never>?
 
@@ -25,7 +41,7 @@ final class NotchWindowController {
   static let relayoutDelay: Duration = .milliseconds(200)
 
   init() {
-    let hostingView = NEOHostingView(rootView: NEOFaceView(model: model))
+    hostingView = NEOHostingView(rootView: NEOFaceView(model: model))
     // The window's size comes from the placement, never from the SwiftUI content.
     hostingView.sizingOptions = []
     panel.contentView = hostingView
@@ -61,10 +77,17 @@ final class NotchWindowController {
     }
   }
 
+  /// Builds NEO's menu each time it opens.
+  var makeMenu: (() -> NSMenu)? {
+    get { hostingView.makeMenu }
+    set { hostingView.makeMenu = newValue }
+  }
+
   /// Shows `status` and makes sure the panel is placed and on screen.
   func show(_ status: NEOStatus) {
     model.status = status
-    applyPlacement()
+    // Placed once here; later placements follow screen changes (R4), not every refresh.
+    if model.placement == nil { applyPlacement() }
   }
 
   /// Reads the screens, computes the placement and applies it. Without a placement the panel is
