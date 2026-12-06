@@ -167,6 +167,9 @@ xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS
 xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' test
 ```
 
+- `scripts/ci-gates.sh` runs gates G1–G7 in order and stops at the first failure; CI
+  (`.github/workflows/ci.yml`, runner `xcode-27`, Xcode 27.2) runs the same script on every pull request
+  into `dev` or `main`.
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
 - Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.
