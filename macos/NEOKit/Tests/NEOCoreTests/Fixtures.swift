@@ -84,9 +84,10 @@ enum Fixtures {
 struct FixturesTests {
   @Test("the real fixtures have every case of the contract")
   func realCasesPresent() throws {
-    for name in Fixtures.sc004CaseNames + ["usage-whitespace-id"] {
+    for name in Fixtures.sc004CaseNames + ["usage-whitespace-id", "option-like-id"] {
       let fixture = try Fixtures.workflowState(name)
-      #expect(fixture.argv.first == "workflow")
+      // FR-010, FR-011: the feature id is the last argument, right after `--`.
+      #expect(Array(fixture.argv.dropLast()) == ["workflow", "state", "--format", "json", "--"])
     }
     #expect(try Fixtures.version().argv == ["version", "--format", "json"])
   }

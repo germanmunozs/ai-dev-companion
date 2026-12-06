@@ -15,7 +15,7 @@ if [ -n "${FAKE_AIDEV_DELAY:-}" ]; then
 fi
 
 usage() {
-	echo "Usage: ai-dev (fake) version --format json | workflow state --format json <feature-id>" >&2
+	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id>" >&2
 	exit 2
 }
 
@@ -31,10 +31,11 @@ if [ $# -eq 3 ] && [ "$1" = "version" ] && [ "$2" = "--format" ] && [ "$3" = "js
 	replay "${FAKE_AIDEV_VERSION_CASE:?FAKE_AIDEV_VERSION_CASE is not set}"
 fi
 
-if [ $# -eq 5 ] && [ "$1" = "workflow" ] && [ "$2" = "state" ] && [ "$3" = "--format" ] &&
-	[ "$4" = "json" ]; then
+# Only the form NEO uses (FR-010, FR-011): the feature id after `--`.
+if [ $# -eq 6 ] && [ "$1" = "workflow" ] && [ "$2" = "state" ] && [ "$3" = "--format" ] &&
+	[ "$4" = "json" ] && [ "$5" = "--" ]; then
 	cases="${FAKE_AIDEV_CASES:?FAKE_AIDEV_CASES is not set}"
-	id="$5"
+	id="$6"
 	# No path traversal: these ids never name a case directory.
 	case "$id" in
 	"" | . | .. | */*) replay "$cases/feature-unknown" ;;

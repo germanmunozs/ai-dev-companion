@@ -36,7 +36,7 @@ ignored.
 
 ## WorkflowStateReport
 
-Decoded from `ai-dev workflow state <id> --format json`.
+Decoded from `ai-dev workflow state --format json -- <id>`.
 
 | Field | JSON member | Presence |
 |---|---|---|

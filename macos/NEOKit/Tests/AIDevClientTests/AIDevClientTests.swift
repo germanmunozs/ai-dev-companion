@@ -63,15 +63,34 @@ struct AIDevClientTests {
     #expect(observation == expected)
   }
 
-  @Test("the query's argv is exactly workflow state --format json <id>")
+  @Test("the query's argv is exactly workflow state --format json -- <id>")
   func queryArgv() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     _ = await setup.client().observe(setup.target("implemented"))
     #expect(
       setup.runs == [
-        ["version", "--format", "json"], ["workflow", "state", "--format", "json", "implemented"],
+        ["version", "--format", "json"],
+        ["workflow", "state", "--format", "json", "--", "implemented"],
       ])
+  }
+
+  @Test("an id that looks like an option is passed after -- and read as an id")
+  func optionLikeID() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    // The real `option-like-id` case, served under the id it was captured with.
+    let cases = setup.root.appending(path: "cases")
+    try FileManager.default.createDirectory(at: cases, withIntermediateDirectories: true)
+    try FileManager.default.copyItem(
+      at: TestSupport.workflowCases.appending(path: "option-like-id"),
+      to: cases.appending(path: "--help"))
+    let client = AIDevClient(
+      locator: AIDevLocator(
+        searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
+      environment: TestSupport.fakeEnvironment(cases: cases, argvLog: setup.log))
+    #expect(await client.observe(setup.target("--help")) == report("--help", .featureUnknown))
+    #expect(setup.runs.last == ["workflow", "state", "--format", "json", "--", "--help"])
   }
 
   @Test("too old, (devel) and plain-text versions")

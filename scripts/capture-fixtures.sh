@@ -146,10 +146,13 @@ rm -rf "$out"
 mkdir -p "$out"
 
 capture "$out/version" version --format json
+# The feature id always follows `--`, as NEO passes it (FR-010, FR-011).
 for case in draft specified planned tasked implemented approved abandoned feature-unknown state-invalid; do
-	capture "$out/workflow-state/$case" workflow state --format json "$case"
+	capture "$out/workflow-state/$case" workflow state --format json -- "$case"
 done
-capture "$out/workflow-state/usage-whitespace-id" workflow state --format json " "
+capture "$out/workflow-state/usage-whitespace-id" workflow state --format json -- " "
+# An id that looks like an option is still read as an id after `--`.
+capture "$out/workflow-state/option-like-id" workflow state --format json -- --help
 
 date="$(date -u '+%Y-%m-%d')"
 command="scripts/capture-fixtures.sh $aidev"

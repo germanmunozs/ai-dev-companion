@@ -19,7 +19,7 @@ contents, the accessibility attributes and the single-instance rule; fixture REA
 A macOS agent app, NEO, that draws a placeholder robot face in a black wing to the right of the notch
 (or in a centered pill on displays without one), stays visible on every Space and over full-screen apps
 without taking focus, and shows whether one chosen feature of one chosen project is *Waiting for review*,
-*Idle* or *Unknown*, by running `ai-dev workflow state <id> --format json` every 30 seconds and on demand.
+*Idle* or *Unknown*, by running `ai-dev workflow state --format json -- <id>` every 30 seconds and on demand.
 
 The decisions that drive *what* NEO shows (state engine, version check, notch geometry, plain-text
 sanitization) live in a pure Swift package module (`NEOCore`), the ai-dev process handling in a second
@@ -89,7 +89,7 @@ Both resolved with the owner's approval the same day.
 | Principle | Status | Evidence in the code |
 |---|---|---|
 | I | Pass | Every task T001–T072 traced to the spec; deviations written back (T073, `evidence.md` *Deviations*). |
-| II | Pass | `AIDevClient` runs only `version --format json` and `workflow state --format json <id>`; the only file-system checks are "does the project folder exist" and the locator's "is this a regular executable"; G5/G6 `grep`s find no ai-dev file path; M6 shows NEO changed nothing in a project. Every failure maps to *Unknown* (`AIDevClientTests`, M5). |
+| II | Pass | `AIDevClient` runs only `version --format json` and `workflow state --format json -- <id>`; the only file-system checks are "does the project folder exist" and the locator's "is this a regular executable"; G5/G6 `grep`s find no ai-dev file path; M6 shows NEO changed nothing in a project. Every failure maps to *Unknown* (`AIDevClientTests`, M5). |
 | III | Pass | No `approve`, `abandon` or `agent run` in `macos/` (G5 third `grep`); no action changes ai-dev state. |
 | IV | Pass | `ProcessRunner` uses `Process` with `executableURL` and an argv array only, 10 s timeout, 1 MiB cap; no shell (G5); `PlainText` sanitizes project text; logs redact ids, paths and standard error (`.private`); no network API, no usage-description key, no sandbox, Hardened Runtime in Release (T071). |
 | V | **Pass with approved exception** | Native stack, no Dock icon, non-activating panel, click-through (M3); shapes tell the states apart (M7, 3 of 3 in gray); English and Spanish catalog (`LocalizationCatalogTests`, M8); no animation. But the "text equivalent for screen readers" is not reachable: VoiceOver does not reach NEO (M8), so US4 scenario 3 and FR-019's VoiceOver part are not met. Exception approved by the owner on 2026-12-06 ("Sí, apruébala"; spec *Clarifications*, session 2026-12-06): accepted for the prototype, resolved in ANP-32. |

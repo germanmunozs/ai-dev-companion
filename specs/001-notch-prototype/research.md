@@ -157,7 +157,8 @@ R17 (Spanish copies of the fixture READMEs) and R18.
   `unreadableOutput`); once the child has exited, reading its pipes stops after at most 1 s even if a
   grandchild still holds them open, so the runner can never hang on an inherited pipe.
 - **Rationale**: Constitution IV and CLAUDE.md rule 2: no shell, exact argv; the feature id is one
-  element of `arguments`. `workflow state` resolves `specs/<id>` from the working directory, so the
+  element of `arguments`, placed after `--` (*amended 2026-12-06*) so an id that starts with `-` is not
+  read as an option. `workflow state` resolves `specs/<id>` from the working directory, so the
   project folder is the working directory. Typed failures map one to one to *Unknown* reasons.
 - **Alternatives considered**: `posix_spawn` directly (more code, same result); `/bin/sh -c`
   (forbidden). The "no shell" rule governs NEO at run time; the repository's developer scripts
@@ -286,7 +287,7 @@ R17 (Spanish copies of the fixture READMEs) and R18.
 ## R17. Fake ai-dev
 
 - **Decision**: `fixtures/fake-ai-dev/ai-dev`, a POSIX sh script that replays a fixture case chosen from
-  its arguments: `version` replays `$FAKE_AIDEV_VERSION_CASE`; `workflow state <id>` replays the case
+  its arguments: `version` replays `$FAKE_AIDEV_VERSION_CASE`; `workflow state --format json -- <id>` replays the case
   directory named `<id>` under `$FAKE_AIDEV_CASES`, or `feature-unknown` when there is none. Optional
   `FAKE_AIDEV_DELAY` sleeps before answering (timeout tests) and `FAKE_AIDEV_ARGV_LOG` appends the exact
   argv, one argument per line, so tests can assert what NEO passed. Synthetic cases that a real ai-dev

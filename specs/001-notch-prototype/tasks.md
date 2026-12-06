@@ -235,6 +235,23 @@ and with NEO in Spanish (quickstart M8).
 
 ---
 
+## Phase 8: Bugfix — feature id separator (amended 2026-12-06)
+
+**Purpose**: Review finding 4 (`evidence.md` *Code review (T074)*): pass `--` before the feature id so
+an id that starts with `-` is read as an id (FR-010, FR-011 as amended; spec *Clarifications*, session
+2026-12-06 bugfix). Branch `bugfix/001-feature-id-separator` from `dev`.
+
+- [X] T078 Update `scripts/capture-fixtures.sh` to capture `workflow state --format json -- <id>` for every case and to add the case `option-like-id` (id `--help`); run it with ai-dev v0.5.2 to capture `fixtures/ai-dev/v0.5.2/` again (READMEs regenerated) and record any output that changed — evidence: `evidence.md` task log T078
+- [X] T079 [P] Add the case `option-like-id` to the shared fixture list in `macos/NEOKit/Tests/NEOCoreTests/Fixtures.swift` and a `StateEngineTests`/`AIDevReportsTests` check that it is `feature_unknown` for the id `--help` — evidence: task log T079
+- [X] T080 [P] Change the argv expectations in `macos/NEOKit/Tests/AIDevClientTests/AIDevClientTests.swift` and `ProcessRunnerTests.swift` to `workflow state --format json -- <id>`, and add an `AIDevClientTests` case: the id `--help` gives `report(--help, featureUnknown)`. Run them and record that they fail before T081–T082 — evidence: task log T080 (3 failures before the fix)
+- [X] T081 Change `fixtures/fake-ai-dev/ai-dev` to accept exactly `workflow state --format json -- <id>` (6 arguments) and print a usage error for anything else, including the old form without `--` — evidence: task log T081
+- [X] T082 Change the query argv in `macos/NEOKit/Sources/AIDevClient/AIDevClient.swift` to `["workflow", "state", "--format", "json", "--", featureID]` and its doc comments in `AIDevReports.swift` — evidence: task log T082
+- [X] T083 Run gates G1–G7 (`scripts/ci-gates.sh`) and record the result in `specs/001-notch-prototype/evidence.md` — evidence: `evidence.md` *Quality gates*, row T083
+- [X] T084 Manual check with the real ai-dev: point NEO at feature `--help` of a sample project and confirm the menu says it does not exist in this project; record it in `evidence.md` — evidence: `evidence.md` task log T084; owner: "No existe en proyecto"
+- [X] T085 ⚠️ OWNER Mark finding 4 resolved in `evidence.md`; commit, push and open a pull request into `dev` only when the owner asks — evidence: finding 4 marked fixed in `evidence.md` *Code review (T074)*; owner: "Sí, ábrelo" (commit, push and pull request into `dev`)
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase dependencies

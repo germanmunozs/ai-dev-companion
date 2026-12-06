@@ -19,12 +19,12 @@ struct ProcessRunnerTests {
     for id in ids {
       _ = await runner.run(
         executable: TestSupport.fake,
-        arguments: ["workflow", "state", "--format", "json", id],
+        arguments: ["workflow", "state", "--format", "json", "--", id],
         currentDirectory: directory,
         environment: TestSupport.fakeEnvironment(argvLog: log))
     }
     #expect(
-      TestSupport.runs(in: log) == ids.map { ["workflow", "state", "--format", "json", $0] })
+      TestSupport.runs(in: log) == ids.map { ["workflow", "state", "--format", "json", "--", $0] })
   }
 
   @Test("an argument with a newline reaches the child as one element")
@@ -70,7 +70,7 @@ struct ProcessRunnerTests {
     defer { TestSupport.cleanUp(directory) }
     let result = await ProcessRunner().run(
       executable: TestSupport.fake,
-      arguments: ["workflow", "state", "--format", "json", "usage-whitespace-id"],
+      arguments: ["workflow", "state", "--format", "json", "--", "usage-whitespace-id"],
       currentDirectory: directory,
       environment: TestSupport.fakeEnvironment())
     let expected = try Data(
@@ -199,7 +199,8 @@ struct ProcessRunnerTests {
       executable: TestSupport.fake, arguments: fakeVersionArgs, currentDirectory: directory,
       environment: TestSupport.fakeEnvironment())
     _ = await runner.run(
-      executable: TestSupport.fake, arguments: ["workflow", "state", "--format", "json", "draft"],
+      executable: TestSupport.fake,
+      arguments: ["workflow", "state", "--format", "json", "--", "draft"],
       currentDirectory: directory, environment: TestSupport.fakeEnvironment())
     #expect(try TestSupport.listing(directory) == before)
   }
