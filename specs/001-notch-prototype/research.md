@@ -80,6 +80,11 @@ R17 (Spanish copies of the fixture READMEs) and R18.
   "More Space" scaling); private CoreGraphics calls (forbidden). **Verify on hardware**: the coordinate
   space of the auxiliary areas (the code converts them relative to `NSScreen.frame`; a unit test pins
   the conversion, and the quickstart checks alignment on a real notch).
+- *Amended 2026-12-05 (T012)*: the code does not convert the auxiliary areas' origins at all. The notch's
+  left edge is `frame.minX + auxiliaryTopLeft.width` and its right edge `frame.maxX −
+  auxiliaryTopRight.width`; only the widths are used, so the result is the same whether `NSScreen`
+  reports the areas relative to the screen or in the global space. `NotchLayoutTests` pins this; M1/M2
+  still check the alignment on a real notch.
 
 ## R4. Choosing the display and following display changes
 

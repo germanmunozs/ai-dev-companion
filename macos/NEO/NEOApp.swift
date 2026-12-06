@@ -20,6 +20,8 @@ enum NEOApp {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+  private var windowController: NotchWindowController?
+
   func applicationWillFinishLaunching(_ notification: Notification) {
     if AppEnvironment.isTestHost(ProcessInfo.processInfo.environment) {
       Log.app.info("Running as the test host of NEOTests; launch checks skipped")
@@ -30,6 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       NSApplication.shared.terminate(nil)
       return
     }
+    // US1: NEO appears with the *Unknown* face until a status is read (US3).
+    let controller = NotchWindowController()
+    windowController = controller
+    controller.show(.initial)
   }
 }
 
@@ -48,6 +54,7 @@ enum AppEnvironment {
 /// Loggers (research R19). Paths and feature ids are logged with `.private`.
 enum Log {
   static let app = Logger(subsystem: AppEnvironment.bundleIdentifier, category: "app")
+  static let layout = Logger(subsystem: AppEnvironment.bundleIdentifier, category: "layout")
 }
 
 /// FR-009, research R5: only one NEO runs. Of several instances, the one launched first stays; at the

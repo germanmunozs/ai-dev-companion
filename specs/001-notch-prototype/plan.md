@@ -103,7 +103,7 @@ Static checks for G5 and G6 (each must print nothing). The third one backs FR-01
 names a state-changing ai-dev command.
 
 ```bash
-grep -rnE '/bin/(ba|z)?sh|zsh|osascript|NSAppleScript|"-c"' macos/
+grep -rnE --exclude-dir=.build '/bin/(ba|z)?sh|zsh|osascript|NSAppleScript|"-c"' macos/
 grep -rnE 'workflow-state\.json|\.ai-dev/' macos/NEO macos/NEOKit/Sources
 grep -rnE '"(approve|abandon|agent)"' macos/NEO macos/NEOKit/Sources
 ```
