@@ -31,6 +31,7 @@ Declared, unauthenticated assertions, with the owner's words.
 | 2026-12-06 | T069: M8 | "1 y 2 OK, ya salí de NEO"; "VoiceOver no llega a neo, se quedo en la app de claude, los textos estan OK" |
 | 2026-12-06 | T075: approve VoiceOver not reaching NEO (US4 scenario 3, FR-019's VoiceOver part) as an exception to constitution principle V for this prototype, to be resolved in ANP-32? | "Sí, apruébala" |
 | 2026-12-06 | T073: M9 appearance and wallpaper steps | "Sí, los hago ahora"; result: "Todo negro, OK" |
+| 2026-12-06 | T077: commit the Phase 7 work as `fix(macos): bound captured output, re-locate a removed ai-dev, finish spec 001 polish (ANP-7, ANP-9, 001 T070-T075)` and push? | "Sí, commit y push" (commit `01e1ad2`) |
 | 2026-12-05 | T002: commit the approved documents as the first commit on `main` and create branch `feature/001-notch-prototype` for this work? | "Haz commit de los cambios del árbol de trabajo con un mensaje adecuado." |
 
 ## Quality gates
