@@ -161,6 +161,7 @@ functions; "gates" means `scripts/ci-gates.sh`.
 | T063 (commit) | 2026-12-07 | All spec 002 changes committed on `feature/002-watch-manual-path` at the owner's request, after T054. Not pushed; no pull request yet |
 | T063 (push, PR) | 2026-12-07 | Branch pushed; pull request https://github.com/germanmunozs/ai-dev-companion/pull/3 opened into `dev`, ready for review |
 | T062 | 2026-12-07 | Jira comments with the acceptance criteria mapped to evidence and links to the PR and this file: ANP-18 comment 10005, ANP-15 comment 10006 (ANP-15 also cites spec 001 FR-012 and FR-013, merged in PR #1). Both tickets left in To Do until the PR is merged. SC-005 and SC-007 in *Traceability* corrected from "M15 (pending)" to Pass |
+| CI fix | 2026-12-07 | CI run 47934378767 (commit `f31f976`, docs only) failed in G3: `StreamingProcessTests` "lines are delivered as they are printed" measured less than 1 s between the first and last line, against about 1.5 s of real spacing (0.5 s per line). The same code passed CI on `6c3b002`, so the first line was likely read late on the loaded runner. The test now spaces lines 1 s apart (about 3 s first to last) and still asks for 1 s. `StreamingProcess` unchanged. `scripts/ci-gates.sh` passed locally afterwards (89 and 81 tests, 0 warnings) |
 
 ## Deviations
 

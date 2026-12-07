@@ -224,14 +224,15 @@ struct StreamingProcessTests {
     let stream = try #require(
       await process.start(
         executable: TestSupport.fake, arguments: Self.liveArguments,
-        currentDirectory: setup.workingDirectory, environment: setup.environment(lineDelay: "0.5")))
+        currentDirectory: setup.workingDirectory, environment: setup.environment(lineDelay: "1")))
     var times: [Duration] = []
     let start = ContinuousClock.now
     for await event in stream {
       if case .line = event { times.append(ContinuousClock.now - start) }
     }
     #expect(times.count == 4)
-    // The first line comes well before the last one is printed (about 1.5 s later).
+    // The last line is printed about 3 s after the first. Asking for only 1 s leaves 2 s for a busy
+    // machine (tests run in parallel) to read the first line late; with 0.5 s it failed once in CI.
     #expect(times.last! - times.first! >= .milliseconds(1000))
   }
 
