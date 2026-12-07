@@ -6,6 +6,8 @@ import NEOCore
 struct ObservationSettings: @unchecked Sendable {
   static let projectPathKey = "observation.projectPath"
   static let featureIDKey = "observation.featureID"
+  /// Spec 002 contracts/ui-surface.md, *Preferences*.
+  static let manualAIDevPathKey = "aidev.manualPath"
 
   /// `UserDefaults` is thread-safe; tests pass an isolated suite.
   let defaults: UserDefaults
@@ -29,5 +31,22 @@ struct ObservationSettings: @unchecked Sendable {
   /// Stores the feature id exactly as typed.
   func setFeatureID(_ id: String) {
     defaults.set(id, forKey: Self.featureIDKey)
+  }
+
+  /// The absolute path of the ai-dev chosen by hand; nil (or empty) means the automatic search.
+  var manualAIDevPath: String? {
+    guard let path = defaults.string(forKey: Self.manualAIDevPathKey), !path.isEmpty else {
+      return nil
+    }
+    return path
+  }
+
+  /// Stores the ai-dev chosen by hand; nil removes the key and restores the automatic search.
+  func setManualAIDevPath(_ path: String?) {
+    if let path {
+      defaults.set(path, forKey: Self.manualAIDevPathKey)
+    } else {
+      defaults.removeObject(forKey: Self.manualAIDevPathKey)
+    }
   }
 }

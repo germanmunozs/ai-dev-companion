@@ -57,4 +57,32 @@ struct LocalizationCatalogTests {
         "\(key): format specifiers differ")
     }
   }
+
+  @Test("the update mode keys of spec 002 exist in English and Spanish")
+  func modeKeys() throws {
+    let catalog = try load()
+    for key in [
+      "mode.live", "mode.starting", "mode.restarting", "mode.unavailable", "mode.unavailableBare",
+      "mode.unsupported", "mode.notRetried", "mode.off",
+    ] {
+      let units = try #require(catalog[key], "\(key) missing")
+      #expect(units["en"]?.value?.isEmpty == false, "\(key) [en]")
+      #expect(units["es"]?.value?.isEmpty == false, "\(key) [es]")
+    }
+  }
+
+  @Test("the manual path keys of spec 002 exist in English and Spanish")
+  func manualPathKeys() throws {
+    let catalog = try load()
+    for key in [
+      "aidev.automatic", "aidev.manual", "aidev.manualUnusable", "aidev.notFound",
+      "aidev.versionUnknown", "menu.setAIDevPath", "menu.useAutomaticSearch",
+      "dialog.chooseAIDev.title", "dialog.use", "reason.manualAIDevUnusable",
+      "menu.installAIDev",
+    ] {
+      let units = try #require(catalog[key], "\(key) missing")
+      #expect(units["en"]?.value?.isEmpty == false, "\(key) [en]")
+      #expect(units["es"]?.value?.isEmpty == false, "\(key) [es]")
+    }
+  }
 }

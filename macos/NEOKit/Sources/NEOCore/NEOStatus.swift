@@ -18,6 +18,8 @@ public enum UnknownReason: Sendable, Equatable {
   case projectFolderMissing
   /// No ai-dev executable was found.
   case aiDevNotFound
+  /// The ai-dev path set by hand cannot be used; `path` is the stored path verbatim (spec 002 FR-014).
+  case manualAIDevUnusable(path: String)
   /// ai-dev is older than v0.4.0; `found` is ai-dev's `version` string verbatim.
   case aiDevTooOld(found: String)
   /// The version report is missing, invalid or unparseable, or the version run failed or timed out.

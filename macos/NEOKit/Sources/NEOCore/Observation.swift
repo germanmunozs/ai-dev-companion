@@ -27,6 +27,8 @@ public enum ObservationResult: Sendable, Equatable {
   case projectFolderMissing
   // Locate
   case aiDevNotFound
+  /// The ai-dev path set by hand is missing, not a regular file or not executable (spec 002 FR-014).
+  case manualAIDevUnusable(path: String)
   // Version
   case versionUnreadable
   case versionTooOld(found: String)

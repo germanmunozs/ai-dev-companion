@@ -8,6 +8,8 @@ public enum StateEngine {
       return unknown(.projectFolderMissing)
     case .aiDevNotFound:
       return unknown(.aiDevNotFound)
+    case .manualAIDevUnusable(let path):
+      return unknown(.manualAIDevUnusable(path: path))
     case .versionUnreadable:
       return unknown(.aiDevVersionUnreadable)
     case .versionTooOld(let found):

@@ -1,0 +1,6 @@
+watch
+--format
+json
+--once
+--feature
+..

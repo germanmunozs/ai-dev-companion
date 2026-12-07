@@ -26,17 +26,21 @@ public actor ProcessRunner {
 
   /// The process identifier of the last run that started, for tests.
   private(set) var lastProcessIdentifier: pid_t?
+  /// Every child is registered while it runs, so quitting NEO can end it (spec 002 research W10).
+  private let registry: ChildProcessRegistry
 
   public init(
     timeout: Duration = .seconds(10),
     outputLimit: Int = 1024 * 1024,
     killGrace: Duration = .seconds(1),
-    drainGrace: Duration = .seconds(1)
+    drainGrace: Duration = .seconds(1),
+    registry: ChildProcessRegistry = .shared
   ) {
     self.timeout = timeout
     self.outputLimit = outputLimit
     self.killGrace = killGrace
     self.drainGrace = drainGrace
+    self.registry = registry
   }
 
   private enum Event: Sendable {
@@ -134,6 +138,9 @@ public actor ProcessRunner {
       return .launchFailed
     }
     lastProcessIdentifier = process.processIdentifier
+    registry.register(process.processIdentifier)
+    // The loop below ends only after the child exited.
+    defer { registry.unregister(process.processIdentifier) }
     // The parent keeps only the read ends, so end of file arrives when the child side closes.
     try? outputPipe.fileHandleForWriting.close()
     try? errorPipe.fileHandleForWriting.close()

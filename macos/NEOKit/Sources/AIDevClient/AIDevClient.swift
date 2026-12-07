@@ -7,10 +7,20 @@ import os
 /// file inside the project.
 public actor AIDevClient {
   private let runner: ProcessRunner
-  private let locator: AIDevLocator
-  private let environment: [String: String]?
+  private var locator: AIDevLocator
+  /// The environment ai-dev runs with; nil is NEO's own. The live process uses the same.
+  public nonisolated let environment: [String: String]?
   private var executable: URL?
-  private var versionCache: (key: InstallationKey, check: VersionCheck)?
+  /// How `executable` was found.
+  private var source: AIDevSource = .automatic
+  /// Counts `setManualPath` calls, so a preparation overtaken by one does not publish its `inUse`.
+  private var manualPathChanges = 0
+  private var versionCache: (key: InstallationKey, check: VersionCheck, text: String?)?
+  /// Whether `watch --help` succeeded, per installation (spec 002 research W7).
+  private var probeCache: (key: InstallationKey, supported: Bool)?
+
+  /// The ai-dev in use after the last observation or preparation, for the menu (spec 002 FR-015).
+  public private(set) var inUse: AIDevInUse?
 
   private static let log = Logger(subsystem: "io.github.germanmunozs.neo", category: "aidev")
   /// Standard error is logged only on failure, cut to this many bytes (research R19).
@@ -34,36 +44,27 @@ public actor AIDevClient {
     self.environment = environment
   }
 
+  /// Sets or clears (nil) the ai-dev chosen by hand (spec 002 research W8), and forgets the remembered
+  /// executable, the version and probe caches and the ai-dev in use, so the next observation or
+  /// preparation locates and checks it again.
+  public func setManualPath(_ path: String?) {
+    locator.manualPath = path
+    manualPathChanges += 1
+    executable = nil
+    source = .automatic
+    versionCache = nil
+    probeCache = nil
+    inUse = nil
+  }
+
   /// One refresh: Target → Locate → Version → Query; the first failing step ends it.
   public func observe(_ target: ObservationTarget) async -> ObservationResult {
-    // Target: the only project file-system call.
-    guard let (projectPath, featureID) = target.chosen else { return .nothingChosen }
-    var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: projectPath, isDirectory: &isDirectory),
-      isDirectory.boolValue
-    else {
-      Self.log.notice("Project folder not found: \(projectPath, privacy: .private)")
-      return .projectFolderMissing
+    let ready: (project: URL, featureID: String, executable: URL)
+    switch await prepare(target) {
+    case .failure(let observation): return observation
+    case .success(let prepared): ready = prepared
     }
-    let project = URL(fileURLWithPath: projectPath, isDirectory: true)
-
-    // Locate: search again after "not found", a launch failure, or when the remembered file is no
-    // longer an executable (removed or replaced while NEO runs), so the reason is right at once.
-    if let remembered = executable, !AIDevLocator.isRegularExecutable(remembered.path) {
-      executable = nil
-    }
-    if executable == nil { executable = locator.locate() }
-    guard let executable else {
-      Self.log.notice("ai-dev was not found")
-      return .aiDevNotFound
-    }
-
-    // Version: cached per path, size and modification date.
-    switch await versionCheck(executable: executable, project: project) {
-    case .unreadable: return .versionUnreadable
-    case .tooOld(let found): return .versionTooOld(found: found)
-    case .supported: break
-    }
+    let (project, featureID, executable) = ready
 
     // Query.
     let result = await runner.run(
@@ -95,20 +96,135 @@ public actor AIDevClient {
     return .queried(featureID: featureID, query)
   }
 
+  /// Target → Locate → Version, then the `watch --help` probe (spec 002 research W7). `notReady` when
+  /// an earlier step fails: the poll shows why.
+  public func prepareLive(_ target: ObservationTarget) async -> LivePreparation {
+    guard case .success(let (project, featureID, executable)) = await prepare(target),
+      let inUse
+    else { return .notReady }
+    guard await watchSupported(executable: executable, project: project) else {
+      return .unsupported(inUse: inUse)
+    }
+    return .ready(executable: executable, project: project, featureID: featureID, inUse: inUse)
+  }
+
+  private enum Prepared {
+    case success((project: URL, featureID: String, executable: URL))
+    case failure(ObservationResult)
+  }
+
+  /// Target → Locate → Version; the first failing step gives its observation.
+  private func prepare(_ target: ObservationTarget) async -> Prepared {
+    // Target: the only project file-system call.
+    guard let (projectPath, featureID) = target.chosen else {
+      locateForMenu()
+      return .failure(.nothingChosen)
+    }
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: projectPath, isDirectory: &isDirectory),
+      isDirectory.boolValue
+    else {
+      Self.log.notice("Project folder not found: \(projectPath, privacy: .private)")
+      locateForMenu()
+      return .failure(.projectFolderMissing)
+    }
+    let project = URL(fileURLWithPath: projectPath, isDirectory: true)
+
+    if let failure = locate() { return .failure(failure) }
+    guard let executable else { return .failure(.aiDevNotFound) }
+    let source = self.source
+    let changes = manualPathChanges
+
+    // Version: cached per path, size and modification date.
+    let check = await versionCheck(executable: executable, project: project)
+    // A `setManualPath` during the version read makes this result stale: leave `inUse` alone.
+    if changes == manualPathChanges {
+      inUse = AIDevInUse(
+        path: executable.path, version: versionCache?.text, source: source, usable: true)
+    }
+    switch check {
+    case .unreadable: return .failure(.versionUnreadable)
+    case .tooOld(let found): return .failure(.versionTooOld(found: found))
+    case .supported: return .success((project, featureID, executable))
+    }
+  }
+
+  /// Locate: search again after "not found", a launch failure, or when the remembered file is no
+  /// longer an executable (removed or replaced while NEO runs), so the reason is right at once. With a
+  /// manual path, only that file is ever considered (spec 002 Q2). Returns the failure, if any, and
+  /// keeps `inUse` current for a missing or unusable ai-dev. Runs no process.
+  private func locate() -> ObservationResult? {
+    if let remembered = executable, !AIDevLocator.isRegularExecutable(remembered.path) {
+      executable = nil
+    }
+    if executable == nil {
+      switch locator.resolve() {
+      case .found(let url, let foundSource):
+        executable = url
+        source = foundSource
+      case .notFound:
+        break
+      case .manualUnusable(let path):
+        Self.log.notice("The ai-dev set by hand cannot be used: \(path, privacy: .private)")
+        inUse = AIDevInUse(path: path, version: nil, source: .manual(path: path), usable: false)
+        return .manualAIDevUnusable(path: path)
+      }
+    }
+    guard executable != nil else {
+      Self.log.notice("ai-dev was not found")
+      inUse = nil
+      return .aiDevNotFound
+    }
+    return nil
+  }
+
+  /// With no target to observe, the menu still shows which ai-dev would be used (code review G9): the
+  /// Locate step only, and the version already read for that file, if any.
+  private func locateForMenu() {
+    guard locate() == nil, let executable else { return }
+    let key = Self.installationKey(executable)
+    let version = (key != nil && versionCache?.key == key) ? versionCache?.text : nil
+    inUse = AIDevInUse(path: executable.path, version: version, source: source, usable: true)
+  }
+
+  /// `ai-dev watch --help` exits 0; cached per path, size and modification date. Only the exit code
+  /// is read.
+  private func watchSupported(executable: URL, project: URL) async -> Bool {
+    let key = Self.installationKey(executable)
+    if let key, let cached = probeCache, cached.key == key { return cached.supported }
+    let result = await runner.run(
+      executable: executable, arguments: ["watch", "--help"], currentDirectory: project,
+      environment: environment)
+    switch result {
+    case .completed(let exitCode, _, let error):
+      let supported = exitCode == 0
+      if !supported { logFailure("watch --help", exitCode: exitCode, standardError: error) }
+      if let key { probeCache = (key, supported) }
+      return supported
+    case .launchFailed, .timedOut, .outputTooLarge:
+      // Not cached: a probe that did not complete says nothing about this ai-dev (code review G9).
+      Self.log.error("ai-dev watch --help did not answer")
+      return false
+    }
+  }
+
   private func versionCheck(executable: URL, project: URL) async -> VersionCheck {
     let key = Self.installationKey(executable)
     if let key, let cached = versionCache, cached.key == key {
       return cached.check
     }
+    versionCache = nil
     let result = await runner.run(
       executable: executable,
       arguments: ["version", "--format", "json"],
       currentDirectory: project,
       environment: environment)
     let check: VersionCheck
+    let text: String?
     switch result {
     case .completed(let exitCode, let output, let error):
       check = VersionCheck.evaluate(exitCode: exitCode, standardOutput: output)
+      text = exitCode == 0 ? AIDevVersionReport.decode(output)?.versionText : nil
       if check == .unreadable {
         logFailure("version", exitCode: exitCode, standardError: error)
       }
@@ -120,7 +236,7 @@ public actor AIDevClient {
       Self.log.error("ai-dev version did not answer readably")
       return .unreadable
     }
-    if let key { versionCache = (key, check) }
+    if let key { versionCache = (key, check, text) }
     return check
   }
 
@@ -140,4 +256,13 @@ public actor AIDevClient {
       "ai-dev \(command, privacy: .public) exit \(exitCode, privacy: .public): \(text, privacy: .private)"
     )
   }
+}
+
+/// Whether NEO can start a live process for a target (spec 002 data-model.md, *AIDevClient*).
+public enum LivePreparation: Sendable, Equatable {
+  case ready(executable: URL, project: URL, featureID: String, inUse: AIDevInUse)
+  /// The `watch --help` probe failed.
+  case unsupported(inUse: AIDevInUse)
+  /// An earlier step failed; the poll shows why.
+  case notReady
 }

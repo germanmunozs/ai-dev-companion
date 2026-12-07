@@ -1,6 +1,6 @@
 #!/bin/sh
-# Captures real ai-dev outputs into fixtures/ai-dev/<version>/ (research R16,
-# contracts/fixtures-and-fake.md). Developer tool; NEO itself never runs it.
+# Captures real ai-dev outputs into fixtures/ai-dev/<version>/ (spec 001 research R16 and
+# contracts/fixtures-and-fake.md; spec 002 research W13 for the watch/ cases). Developer tool; NEO itself never runs it.
 #
 # It builds a throw-away project in a temporary directory with one feature per
 # workflow state, advanced only with ai-dev's own `workflow approve` and
@@ -68,10 +68,10 @@ fi
 
 # Runs ai-dev in the project and fails unless the JSON report says transition_applied.
 transition() {
-	out="$(cd "$project" && "$aidev" "$@")" || die "ai-dev $* failed: $out"
-	case "$out" in
+	report="$(cd "$project" && "$aidev" "$@")" || die "ai-dev $* failed: $report"
+	case "$report" in
 	*'"outcome":"transition_applied"'*) ;;
-	*) die "ai-dev $* did not report transition_applied: $out" ;;
+	*) die "ai-dev $* did not report transition_applied: $report" ;;
 	esac
 }
 
@@ -154,6 +154,79 @@ capture "$out/workflow-state/usage-whitespace-id" workflow state --format json -
 # An id that looks like an option is still read as an id after `--`.
 capture "$out/workflow-state/option-like-id" workflow state --format json -- --help
 
+# --- ai-dev watch (spec 002, research W13, specs/002-watch-manual-path/contracts/fixtures-and-fake.md) ---
+
+# Event type of one NDJSON line: the envelope's "type" member, which ai-dev prints before "data".
+event_type() {
+	printf '%s\n' "$1" | grep -o '"type":"[a-z_]*"' | head -n 1 | sed 's/"type":"\(.*\)"/\1/'
+}
+
+# Fails unless case $1 has first event type $2, last event type $3 ("" = no event) and exit code $4.
+check_watch_case() {
+	dir="$1"
+	first=""
+	last=""
+	if [ -s "$dir/stdout" ]; then
+		first="$(event_type "$(head -n 1 "$dir/stdout")")"
+		last="$(event_type "$(tail -n 1 "$dir/stdout")")"
+	fi
+	code="$(cat "$dir/exit")"
+	[ "$first" = "$2" ] && [ "$last" = "$3" ] && [ "$code" = "$4" ] ||
+		die "watch case $(basename "$dir"): got first '$first', last '$last', exit $code; expected '$2', '$3', $4"
+}
+
+watch_dir="$out/watch"
+capture "$watch_dir/help" watch --help
+check_watch_case "$watch_dir/help" "" "" 0
+# --once is used only to capture; NEO never passes it.
+capture "$watch_dir/snapshot-implemented" watch --format json --once --feature implemented
+check_watch_case "$watch_dir/snapshot-implemented" snapshot snapshot 0
+capture "$watch_dir/snapshot-feature-unknown" watch --format json --once --feature feature-unknown
+check_watch_case "$watch_dir/snapshot-feature-unknown" snapshot snapshot 0
+# The element after --feature is its value even when it starts with "-".
+capture "$watch_dir/snapshot-option-like-id" watch --format json --once --feature --help
+check_watch_case "$watch_dir/snapshot-option-like-id" snapshot snapshot 0
+capture "$watch_dir/snapshot-state-invalid" watch --format json --once --feature state-invalid
+check_watch_case "$watch_dir/snapshot-state-invalid" snapshot snapshot 0
+capture "$watch_dir/usage-dotdot" watch --format json --once --feature ..
+check_watch_case "$watch_dir/usage-dotdot" "" "" 2
+# research W12: ai-dev v0.5.2 reports internal_error here, where its contract describes a usage error.
+capture "$watch_dir/whitespace-id" watch --format json --once --feature " "
+check_watch_case "$watch_dir/whitespace-id" watch_stopped watch_stopped 2
+
+# approval-live, captured last because it moves `implemented` to `approved`: a live watch while ai-dev
+# approves the feature, then SIGTERM. The events between the state change and the stop vary with timing.
+live="$watch_dir/approval-live"
+mkdir -p "$live"
+printf '%s\n' watch --format json --feature implemented >"$live/argv"
+(cd "$project" && exec "$aidev" watch --format json --feature implemented >"$live/stdout" 2>"$live/stderr") &
+watcher=$!
+
+# Waits up to 20 s until the file $1 has a line of event type $2.
+wait_for_event() {
+	tries=0
+	until grep -q "\"type\":\"$2\"" "$1" 2>/dev/null; do
+		tries=$((tries + 1))
+		if [ "$tries" -gt 100 ]; then
+			kill -TERM "$watcher" 2>/dev/null || true
+			die "approval-live: no $2 event within 20 s"
+		fi
+		sleep 0.2
+	done
+}
+
+wait_for_event "$live/stdout" snapshot
+approve implemented approved
+wait_for_event "$live/stdout" workflow_state_changed
+kill -TERM "$watcher"
+set +e
+wait "$watcher"
+code=$?
+set -e
+printf '%s\n' "$code" >"$live/exit"
+check_watch_case "$live" snapshot watch_stopped 0
+grep -q '"human_gate":{' "$live/stdout" || die "approval-live: the state change carries no human_gate"
+
 date="$(date -u '+%Y-%m-%d')"
 command="scripts/capture-fixtures.sh $aidev"
 
@@ -177,6 +250,24 @@ Each case directory holds \`argv\` (arguments after the executable, one per line
 project with one feature per workflow state, advanced with \`workflow approve\` and \`workflow abandon\`
 by the fixture approver \`$approver\`; \`state-invalid\` has a malformed record written by the script.
 The project was deleted after the capture.
+
+## \`watch/\` (spec 002)
+
+Each \`watch/<case>/stdout\` holds NDJSON (\`ai-dev.watch/v1\`), one event per line, as ai-dev printed it.
+\`time\`, \`project\` and artifact dates are real values; tests never compare them.
+
+| Case | Arguments after \`ai-dev\` | Content |
+|---|---|---|
+| \`help\` | \`watch --help\` | exit 0; help text on standard output |
+| \`snapshot-implemented\` | \`watch --format json --once --feature implemented\` | one \`snapshot\`, exit 0 |
+| \`snapshot-feature-unknown\` | \`watch --format json --once --feature feature-unknown\` | \`snapshot\` with \`feature_unknown\`, exit 0 |
+| \`snapshot-option-like-id\` | \`watch --format json --once --feature --help\` | \`snapshot\` with \`--help\` as \`feature_unknown\`, exit 0 |
+| \`snapshot-state-invalid\` | \`watch --format json --once --feature state-invalid\` | \`snapshot\` with \`state_invalid\`, exit 0 |
+| \`usage-dotdot\` | \`watch --format json --once --feature ..\` | no event; usage on standard error; exit 2 |
+| \`whitespace-id\` | \`watch --format json --once --feature " "\` | \`watch_stopped\` \`internal_error\`, exit 2 (spec 002 research W12) |
+| \`approval-live\` | \`watch --format json --feature implemented\` | live run while the script approved \`implemented\` → \`approved\`, then SIGTERM: \`snapshot\`, \`workflow_state_changed\` with \`human_gate\`, other events depending on timing, \`watch_stopped\` \`signal\`; exit 0 |
+
+\`--once\` is used only to capture; NEO never passes it.
 EOF
 
 cat >"$out/README.es.md" <<EOF
@@ -199,6 +290,25 @@ y \`stderr\` (byte a byte) y \`exit\` (código de salida, en decimal, con salto 
 ejecutaron en un proyecto desechable con una feature por estado de workflow, avanzadas con
 \`workflow approve\` y \`workflow abandon\` por el aprobador de fixtures \`$approver\`; \`state-invalid\`
 tiene un registro mal formado escrito por el script. El proyecto se borró tras la captura.
+
+## \`watch/\` (spec 002)
+
+Cada \`watch/<caso>/stdout\` contiene NDJSON (\`ai-dev.watch/v1\`), un evento por línea, tal como lo
+imprimió ai-dev. \`time\`, \`project\` y las fechas de artefactos son valores reales; los tests nunca los
+comparan.
+
+| Caso | Argumentos tras \`ai-dev\` | Contenido |
+|---|---|---|
+| \`help\` | \`watch --help\` | exit 0; texto de ayuda en la salida estándar |
+| \`snapshot-implemented\` | \`watch --format json --once --feature implemented\` | un \`snapshot\`, exit 0 |
+| \`snapshot-feature-unknown\` | \`watch --format json --once --feature feature-unknown\` | \`snapshot\` con \`feature_unknown\`, exit 0 |
+| \`snapshot-option-like-id\` | \`watch --format json --once --feature --help\` | \`snapshot\` con \`--help\` como \`feature_unknown\`, exit 0 |
+| \`snapshot-state-invalid\` | \`watch --format json --once --feature state-invalid\` | \`snapshot\` con \`state_invalid\`, exit 0 |
+| \`usage-dotdot\` | \`watch --format json --once --feature ..\` | sin eventos; uso en la salida de error; exit 2 |
+| \`whitespace-id\` | \`watch --format json --once --feature " "\` | \`watch_stopped\` \`internal_error\`, exit 2 (research W12 de la spec 002) |
+| \`approval-live\` | \`watch --format json --feature implemented\` | ejecución en vivo mientras el script aprobaba \`implemented\` → \`approved\`, y luego SIGTERM: \`snapshot\`, \`workflow_state_changed\` con \`human_gate\`, otros eventos según el momento, \`watch_stopped\` \`signal\`; exit 0 |
+
+\`--once\` solo se usa para capturar; NEO nunca lo pasa.
 EOF
 
 echo "Captured ai-dev $version into $out"

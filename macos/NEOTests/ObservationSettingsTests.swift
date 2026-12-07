@@ -49,4 +49,20 @@ struct ObservationSettingsTests {
       }
     }
   }
+
+  // MARK: Manual ai-dev path (spec 002 contracts/ui-surface.md, *Preferences*)
+
+  @Test("the manual path round-trips under aidev.manualPath; nil when absent; clearing removes it")
+  func manualPath() {
+    withSuite { defaults, settings in
+      #expect(ObservationSettings.manualAIDevPathKey == "aidev.manualPath")
+      #expect(settings.manualAIDevPath == nil)
+      settings.setManualAIDevPath("/Users/me/my tools/ai-dev")
+      #expect(settings.manualAIDevPath == "/Users/me/my tools/ai-dev")
+      #expect(defaults.string(forKey: "aidev.manualPath") == "/Users/me/my tools/ai-dev")
+      settings.setManualAIDevPath(nil)
+      #expect(settings.manualAIDevPath == nil)
+      #expect(defaults.object(forKey: "aidev.manualPath") == nil)
+    }
+  }
 }

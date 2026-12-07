@@ -1,0 +1,8 @@
+#!/bin/sh
+# Test helper for StreamingProcessTests (spec 002 contracts/fixtures-and-fake.md): ignores SIGTERM,
+# prints one line, then sleeps until killed, so the test can check that NEO sends SIGKILL after its
+# grace period. It is not an ai-dev form, and it lives outside macos/ so gate G5 stays clean.
+
+trap '' TERM
+echo "ignoring SIGTERM"
+exec sleep 3600

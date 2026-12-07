@@ -40,6 +40,10 @@ struct StateEngineTests {
       (.versionTooOld(found: "v0.3.0"), .aiDevTooOld(found: "v0.3.0"), nil),
       (.versionUnreadable, .aiDevVersionUnreadable, nil),
       (
+        .manualAIDevUnusable(path: "/Users/me/my tools/ai-dev\n"),
+        .manualAIDevUnusable(path: "/Users/me/my tools/ai-dev\n"), nil
+      ),
+      (
         .queried(
           featureID: "f", .report(WorkflowStateReport(featureID: "f", outcome: .featureUnknown))),
         .featureUnknown(id: "f"), "f"

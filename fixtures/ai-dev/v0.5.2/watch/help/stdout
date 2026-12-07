@@ -1,0 +1,14 @@
+ai-dev watch: Report project changes as they happen, read-only
+
+Usage: ai-dev watch [--format text|json] [--feature <id>]... [--debounce <duration>] [--heartbeat <duration>] [--environment-interval <duration>] [--once]
+
+Options:
+  --format FORMAT                  Output format (default text) [values: text|json]
+  --feature ID                     Report only this feature [repeatable]
+  --debounce DURATION              Group changes within this time, 50ms to 5s (default 250ms)
+  --heartbeat DURATION             Emit a heartbeat this often, 5s to 300s (default 15s)
+  --environment-interval DURATION  Check the environment again this often, 5s to 3600s, or 0 for never (default 60s)
+  --once                           Emit the snapshot only, then exit
+  -h, --help                       Show this help
+Changes: nothing; reads the project and reports its changes
+Exit codes: 0 positive result, 1 negative domain result, 2 usage or internal failure.

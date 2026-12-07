@@ -48,6 +48,25 @@ struct TargetDialogs {
       projectPath: settings.target.projectPath ?? "", featureID: field.stringValue)
   }
 
+  /// "Set ai-dev Path…": the system file picker, one file, aliases resolved (spec 002 research W8).
+  /// Returns the chosen absolute path, or nil when cancelled.
+  func chooseAIDev() -> String? {
+    let panel = NSOpenPanel()
+    panel.title = text.localized("dialog.chooseAIDev.title")
+    panel.prompt = text.localized("dialog.use")
+    panel.canChooseFiles = true
+    panel.canChooseDirectories = false
+    panel.allowsMultipleSelection = false
+    panel.canCreateDirectories = false
+    panel.resolvesAliases = true
+    if let current = settings.manualAIDevPath {
+      panel.directoryURL = URL(fileURLWithPath: current).deletingLastPathComponent()
+    }
+    let response = whileActive { panel.runModal() }
+    guard response == .OK, let url = panel.url else { return nil }
+    return url.path
+  }
+
   /// Activates NEO for the dialog, then gives focus back to the app that had it.
   private func whileActive<Result>(_ body: () -> Result) -> Result {
     let previous = NSWorkspace.shared.frontmostApplication
