@@ -481,7 +481,7 @@ choose the item. The injected opener receives exactly the fixed address. On hard
 - [X] T062 Comment in Jira and tell the owner each time:
   - Comment on ANP-18 and ANP-15 with links to the evidence.
   - Move a ticket to Done only if its evidence is complete; ANP-15 is complete only if spec 001's half (automatic search, version check) is also done.
-- [ ] T063 ⚠️ OWNER Propose a Conventional Commits message, e.g. `feat(macos): live updates with ai-dev watch and a manual ai-dev path (ANP-18, ANP-15, 002)`.
+- [X] T063 ⚠️ OWNER Propose a Conventional Commits message, e.g. `feat(macos): live updates with ai-dev watch and a manual ai-dev path (ANP-18, ANP-15, 002)`.
   - Commit, push and open the single pull request into `dev` only when the owner asks (branch-per-spec).
   - Record the answer in `evidence.md`.
 
