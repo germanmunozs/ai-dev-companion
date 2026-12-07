@@ -19,6 +19,96 @@
         }
       }
     },
+    "aidev.automatic": {
+      "comment": "Menu line: the ai-dev in use, found automatically. %1$@ is its path, %2$@ its version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: %1$@ (%2$@, found automatically)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: %1$@ (%2$@, encontrado automáticamente)"
+          }
+        }
+      }
+    },
+    "aidev.manual": {
+      "comment": "Menu line: the ai-dev in use, set by hand. %1$@ is its path, %2$@ its version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: %1$@ (%2$@, set by hand)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: %1$@ (%2$@, fijado a mano)"
+          }
+        }
+      }
+    },
+    "aidev.manualUnusable": {
+      "comment": "Menu line: the ai-dev set by hand cannot run. %@ is its path.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: %@ (set by hand, cannot run)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: %@ (fijado a mano, no se puede ejecutar)"
+          }
+        }
+      }
+    },
+    "aidev.notFound": {
+      "comment": "Menu line: no ai-dev was found.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: not found"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev: no encontrado"
+          }
+        }
+      }
+    },
+    "aidev.versionUnknown": {
+      "comment": "Inserted in the ai-dev line when the version was not read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "version unknown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "versión desconocida"
+          }
+        }
+      }
+    },
     "dialog.cancel": {
       "comment": "Button: keep the current feature id.",
       "extractionState": "manual",
@@ -51,6 +141,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elegir"
+          }
+        }
+      }
+    },
+    "dialog.chooseAIDev.title": {
+      "comment": "Title of the file picker for the ai-dev executable.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose ai-dev"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir ai-dev"
           }
         }
       }
@@ -109,6 +217,24 @@
         }
       }
     },
+    "dialog.use": {
+      "comment": "Button of the ai-dev file picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar"
+          }
+        }
+      }
+    },
     "menu.chooseProject": {
       "comment": "Menu item: open the folder picker.",
       "extractionState": "manual",
@@ -141,6 +267,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Feature…"
+          }
+        }
+      }
+    },
+    "menu.installAIDev": {
+      "comment": "Menu item: open ai-dev's installation page in the default browser.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install or Update ai-dev…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar o actualizar ai-dev…"
           }
         }
       }
@@ -195,6 +339,186 @@
           "stringUnit": {
             "state": "translated",
             "value": "Actualizar ahora"
+          }
+        }
+      }
+    },
+    "menu.setAIDevPath": {
+      "comment": "Menu item: choose the ai-dev executable by hand.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set ai-dev Path…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijar ruta de ai-dev…"
+          }
+        }
+      }
+    },
+    "menu.useAutomaticSearch": {
+      "comment": "Menu item: forget the ai-dev chosen by hand.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Automatic Search"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar búsqueda automática"
+          }
+        }
+      }
+    },
+    "mode.live": {
+      "comment": "Menu line: live updates are running.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates: on"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo: activa"
+          }
+        }
+      }
+    },
+    "mode.notRetried": {
+      "comment": "Menu line: live updates are not retried for this feature (project gone or id rejected).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates stopped for this feature; checking every 30 s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+          }
+        }
+      }
+    },
+    "mode.off": {
+      "comment": "Menu line: no live updates.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates: off"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo: desactivada"
+          }
+        }
+      }
+    },
+    "mode.restarting": {
+      "comment": "Menu line: the live process failed and is restarted; NEO polls meanwhile.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates: reconnecting; checking every 30 s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo: reconectando; consulta cada 30 s"
+          }
+        }
+      }
+    },
+    "mode.starting": {
+      "comment": "Menu line: live updates are starting.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates: starting…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo: iniciando…"
+          }
+        }
+      }
+    },
+    "mode.unavailable": {
+      "comment": "Menu line: ai-dev reported watch_unavailable. %@ is ai-dev's detail and remedy, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates unavailable: %@; checking every 30 s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo no disponible: %@; consulta cada 30 s"
+          }
+        }
+      }
+    },
+    "mode.unavailableBare": {
+      "comment": "Menu line: ai-dev reported watch_unavailable without detail or remedy.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates unavailable; checking every 30 s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualización en vivo no disponible; consulta cada 30 s"
+          }
+        }
+      }
+    },
+    "mode.unsupported": {
+      "comment": "Menu line: this ai-dev cannot watch.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This ai-dev has no live updates; checking every 30 s"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"
           }
         }
       }
@@ -285,6 +609,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ no existe en este proyecto"
+          }
+        }
+      }
+    },
+    "reason.manualAIDevUnusable": {
+      "comment": "Unknown reason: the ai-dev set by hand is missing or cannot run. %@ is its path.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ai-dev set by hand is missing or cannot run: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El ai-dev fijado a mano no existe o no se puede ejecutar: %@"
           }
         }
       }

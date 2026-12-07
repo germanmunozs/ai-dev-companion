@@ -38,11 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     windowController = controller
     controller.show(.initial)
 
-    let client = AIDevClient()
     let settings = ObservationSettings()
-    let refresher = StatusRefresher(settings: settings) { target in
-      await client.observe(target)
-    }
+    // The stored manual path applies before the first observation (spec 002 US3).
+    let client = AIDevClient(locator: AIDevLocator(manualPath: settings.manualAIDevPath))
+    let live = LiveUpdater(client: client)
+    let refresher = StatusRefresher(
+      settings: settings, observe: { target in await client.observe(target) }, live: live,
+      applyAIDevPath: { path in await client.setManualPath(path) })
     self.refresher = refresher
     refresher.onStatus = { [weak controller] status in
       controller?.show(status)
@@ -52,12 +54,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       StatusMenu.makeMenu(
         for: refresher?.status ?? .initial,
         projectPath: settings.target.projectPath,
+        mode: refresher?.mode ?? .off,
+        inUse: refresher?.inUse,
+        manualAIDevPathSet: settings.manualAIDevPath != nil,
         onRefresh: { refresher?.requestRefresh() },
         onChooseProject: { dialogs.chooseProject() },
         onChooseFeature: { dialogs.chooseFeature() },
+        onSetAIDevPath: {
+          if let path = dialogs.chooseAIDev() { refresher?.updateAIDevPath(path) }
+        },
+        onUseAutomaticSearch: { refresher?.updateAIDevPath(nil) },
         onQuit: { NSApplication.shared.terminate(nil) })
     }
     refresher.start()
+  }
+
+  /// Spec 002 FR-011: no child process of NEO outlives it. Synchronous, so it runs before the app
+  /// exits; each child gets SIGTERM, and `ai-dev watch` answers it by exiting.
+  func applicationWillTerminate(_ notification: Notification) {
+    refresher?.stop()
+    ChildProcessRegistry.shared.terminateAll()
   }
 }
 

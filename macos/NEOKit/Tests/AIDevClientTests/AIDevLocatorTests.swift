@@ -22,9 +22,10 @@ struct AIDevLocatorTests {
       }
     }
 
-    func locator(path: String?) -> AIDevLocator {
+    func locator(path: String?, manualPath: String? = nil) -> AIDevLocator {
       AIDevLocator(
-        searchPath: path, homeDirectory: home.path, fixedDirectories: [brew.path, usrLocal.path])
+        searchPath: path, homeDirectory: home.path, fixedDirectories: [brew.path, usrLocal.path],
+        manualPath: manualPath)
     }
 
     @discardableResult
@@ -117,5 +118,59 @@ struct AIDevLocatorTests {
     try box.executable(in: box.p1)
     let found = try #require(box.locator(path: box.p1.path).locate())
     #expect(found.path.hasPrefix("/"))
+  }
+
+  // MARK: Manual path (spec 002 research W8, Q2, FR-014)
+
+  @Test("a manual path to an executable regular file is found, marked as manual")
+  func manualFound() throws {
+    let box = try Sandbox()
+    defer { TestSupport.cleanUp(box.root) }
+    let elsewhere = box.root.appending(path: "elsewhere")
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    let manual = try box.executable(in: elsewhere)
+    try box.executable(in: box.p1)
+    #expect(
+      box.locator(path: box.p1.path, manualPath: manual.path).resolve()
+        == .found(URL(fileURLWithPath: manual.path), .manual(path: manual.path)))
+  }
+
+  @Test(
+    "a missing file, a directory, a non-executable file or a relative path is unusable, even with an ai-dev on PATH and in ~/.local/bin"
+  )
+  func manualUnusable() throws {
+    let box = try Sandbox()
+    defer { TestSupport.cleanUp(box.root) }
+    try box.executable(in: box.p1)
+    try box.executable(in: box.localBin)
+    let directory = box.root.appending(path: "a-directory")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let notExecutable = box.root.appending(path: "not-executable")
+    try FileManager.default.createDirectory(at: notExecutable, withIntermediateDirectories: true)
+    let plain = try box.executable(in: notExecutable, mode: 0o644)
+    for manual in [
+      box.root.appending(path: "missing/ai-dev").path, directory.path, plain.path, "p1/ai-dev",
+    ] {
+      #expect(
+        box.locator(path: box.p1.path, manualPath: manual).resolve() == .manualUnusable(manual),
+        "\(manual)")
+    }
+  }
+
+  @Test("with no manual path, or an empty one, the automatic search is unchanged")
+  func automaticUnchanged() throws {
+    let box = try Sandbox()
+    defer { TestSupport.cleanUp(box.root) }
+    #expect(box.locator(path: box.p1.path).resolve() == .notFound)
+    let found = try box.executable(in: box.brew)
+    for manual in [nil, ""] as [String?] {
+      #expect(
+        box.locator(path: box.p1.path, manualPath: manual).resolve()
+          == .found(URL(fileURLWithPath: found.path), .automatic))
+    }
+    try box.executable(in: box.p1)
+    #expect(
+      box.locator(path: box.p1.path).resolve()
+        == .found(URL(fileURLWithPath: box.p1.appending(path: "ai-dev").path), .automatic))
   }
 }

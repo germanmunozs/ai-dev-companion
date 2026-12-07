@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs NEO's automated quality gates G1-G7 (specs/001-notch-prototype/plan.md, *Quality Gates*) and
-# fails on the first one that does not pass. Used by .github/workflows/ci.yml and runnable locally
+# Runs NEO's automated quality gates G1-G7 (specs/001-notch-prototype/plan.md and
+# specs/002-watch-manual-path/plan.md, *Quality Gates*) and fails on the first one that does not pass. Used by .github/workflows/ci.yml and runnable locally
 # from the repository root: scripts/ci-gates.sh
 #
 # Build products and result bundles go to a temporary directory ($RUNNER_TEMP on GitHub Actions).
@@ -71,10 +71,12 @@ xcodebuild -project "$project" -scheme NEO -destination "$destination" \
 	clean build
 result_bundle_clean "$work/build.xcresult"
 
-gate "G5 No shell, no state-changing command; G6 No ai-dev files"
+gate "G5 No shell, no state-changing command, no network; G6 No ai-dev files, no file watching"
 no_match -rnE --exclude-dir=.build '/bin/(ba|z)?sh|zsh|osascript|NSAppleScript|"-c"' macos/
 no_match -rnE 'workflow-state\.json|\.ai-dev/' macos/NEO macos/NEOKit/Sources
 no_match -rnE '"(approve|abandon|agent)"' macos/NEO macos/NEOKit/Sources
+no_match -rnE 'URLSession|NWConnection|NSURLConnection|CFStream|URLRequest' macos/NEO macos/NEOKit/Sources
+no_match -rnE 'FSEvent|DispatchSource\.makeFileSystemObjectSource|kqueue|NSFilePresenter' macos/NEO macos/NEOKit/Sources
 echo "no matches"
 
 gate "G7 App tests"

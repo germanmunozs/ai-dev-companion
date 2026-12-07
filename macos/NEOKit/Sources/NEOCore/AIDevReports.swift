@@ -97,6 +97,35 @@ public struct WorkflowStateReport: Sendable, Equatable {
     }
     return WorkflowStateReport(featureID: wire.featureID, outcome: outcome)
   }
+
+  /// A `state` object of `ai-dev watch` (spec 002 research W2), which carries no exit code: it is
+  /// validated with `validated(exitCode:standardOutput:requestedID:)` and the exit code its outcome
+  /// implies, so the rules are spec 001's.
+  public static func validated(stateObject: Data, requestedID: String) -> WorkflowStateReport? {
+    struct Wire: Decodable {
+      var outcome: String
+    }
+    guard let wire = try? JSONDecoder().decode(Wire.self, from: stateObject) else { return nil }
+    let exitCode: Int32
+    switch wire.outcome {
+    case "state_reported": exitCode = Outcome.stateReported(.draft).impliedExitCode
+    case "feature_unknown": exitCode = Outcome.featureUnknown.impliedExitCode
+    case "state_invalid": exitCode = Outcome.stateInvalid.impliedExitCode
+    default: return nil
+    }
+    return validated(exitCode: exitCode, standardOutput: stateObject, requestedID: requestedID)
+  }
+}
+
+extension WorkflowStateReport.Outcome {
+  /// The exit code `ai-dev workflow state` gives with this outcome: 0 for `state_reported`, 1 for the
+  /// negative outcomes.
+  public var impliedExitCode: Int32 {
+    switch self {
+    case .stateReported: 0
+    case .featureUnknown, .stateInvalid: 1
+    }
+  }
 }
 
 /// What the state query produced (data-model.md, *Observation*, step Query).

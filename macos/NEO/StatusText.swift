@@ -37,6 +37,8 @@ struct StatusText {
     case .nothingChosen: localized("reason.nothingChosen")
     case .projectFolderMissing: localized("reason.projectFolderMissing")
     case .aiDevNotFound: localized("reason.aiDevNotFound")
+    case .manualAIDevUnusable(let path):
+      format("reason.manualAIDevUnusable", PlainText.singleLine(path))
     case .aiDevTooOld(let found): format("reason.aiDevTooOld", PlainText.singleLine(found))
     case .aiDevVersionUnreadable: localized("reason.aiDevVersionUnreadable")
     case .featureUnknown(let id): format("reason.featureUnknown", PlainText.singleLine(id))
@@ -44,6 +46,55 @@ struct StatusText {
     case .aiDevFailed(let exitCode): format("reason.aiDevFailed", String(exitCode))
     case .unreadableOutput: localized("reason.unreadableOutput")
     case .timedOut: localized("reason.timedOut")
+    }
+  }
+
+  /// The least of ai-dev's text kept in the menu's mode line.
+  static let menuDetailMinimum = 20
+
+  /// The update mode line (spec 002 contracts/ui-surface.md, *Update mode line*). ai-dev's `detail`
+  /// and `remedy` are inserted verbatim after `PlainText.singleLine`, and omitted when absent.
+  func mode(_ mode: UpdateMode) -> String {
+    self.mode(mode, detailLimit: nil)
+  }
+
+  /// The mode line for the menu: NEO's own text is never cut (M17, owner's option A, 2026-12-07); only
+  /// ai-dev's inserted text is cut so the line fits 60 characters, keeping at least 20 of it.
+  func menuMode(_ mode: UpdateMode) -> String {
+    let fixed = format("mode.unavailable", "").count
+    return self.mode(mode, detailLimit: max(Self.menuLimit - fixed, Self.menuDetailMinimum))
+  }
+
+  private func mode(_ mode: UpdateMode, detailLimit: Int?) -> String {
+    switch mode {
+    case .live: return localized("mode.live")
+    case .starting: return localized("mode.starting")
+    case .restarting: return localized("mode.restarting")
+    case .unavailable(let detail, let remedy):
+      let parts = [detail, remedy].compactMap { $0 }.map(PlainText.singleLine)
+        .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+      return parts.isEmpty
+        ? localized("mode.unavailableBare")
+        : format(
+          "mode.unavailable",
+          detailLimit.map { PlainText.truncated(parts.joined(separator: " "), to: $0) }
+            ?? parts.joined(separator: " "))
+    case .unsupported: return localized("mode.unsupported")
+    case .notRetried: return localized("mode.notRetried")
+    case .off: return localized("mode.off")
+    }
+  }
+
+  /// The ai-dev line of the menu (spec 002 contracts/ui-surface.md, FR-015). The path is cut in the
+  /// middle to 60 characters; path and version are plain text, inserted verbatim.
+  func aiDevLine(_ inUse: AIDevInUse?) -> String {
+    guard let inUse else { return localized("aidev.notFound") }
+    let path = PlainText.truncatedMiddle(PlainText.singleLine(inUse.path), to: Self.menuLimit)
+    guard inUse.usable else { return format("aidev.manualUnusable", path) }
+    let version = inUse.version.map(PlainText.singleLine) ?? localized("aidev.versionUnknown")
+    switch inUse.source {
+    case .automatic: return format("aidev.automatic", path, version)
+    case .manual: return format("aidev.manual", path, version)
     }
   }
 

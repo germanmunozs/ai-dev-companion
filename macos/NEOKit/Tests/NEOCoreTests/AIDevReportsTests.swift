@@ -190,4 +190,58 @@ struct AIDevReportsTests {
       QueryResult.interpret(exitCode: 1, standardOutput: data(text), requestedID: "f ")
         == .report(WorkflowStateReport(featureID: "f ", outcome: .featureUnknown)))
   }
+
+  // MARK: A state object without an exit code (spec 002, research W2)
+
+  @Test("the implied exit code is 0 for state_reported and 1 for the negative outcomes")
+  func impliedExitCode() {
+    #expect(WorkflowStateReport.Outcome.stateReported(.draft).impliedExitCode == 0)
+    #expect(WorkflowStateReport.Outcome.featureUnknown.impliedExitCode == 1)
+    #expect(WorkflowStateReport.Outcome.stateInvalid.impliedExitCode == 1)
+  }
+
+  @Test(
+    "every spec 001 workflow-state fixture gives the same report without its exit code",
+    arguments: Fixtures.sc004CaseNames + ["option-like-id"])
+  func sameAsSpec001(name: String) throws {
+    let fixture = try Fixtures.workflowState(name)
+    let requestedID = try #require(fixture.argv.last)
+    let withExit = try #require(
+      WorkflowStateReport.validated(
+        exitCode: fixture.exitCode, standardOutput: fixture.standardOutput,
+        requestedID: requestedID))
+    #expect(
+      WorkflowStateReport.validated(stateObject: fixture.standardOutput, requestedID: requestedID)
+        == withExit)
+  }
+
+  @Test(
+    "a state object that is not valid for the observed id is rejected",
+    arguments: [
+      #"{"feature_id":"f","outcome":"state_reported","state":"not-a-state"}"#,
+      #"{"feature_id":"f","outcome":"state_reported"}"#,
+      #"{"feature_id":"g","outcome":"state_reported","state":"draft"}"#,
+      #"{"feature_id":"g","outcome":"feature_unknown"}"#,
+      #"{"feature_id":"f","outcome":"feature_unknown","state":"draft"}"#,
+      #"{"feature_id":"f","outcome":"something_else"}"#,
+      #"{"outcome":"feature_unknown"}"#,
+      #"[1]"#,
+    ])
+  func invalidStateObject(text: String) {
+    #expect(WorkflowStateReport.validated(stateObject: data(text), requestedID: "f") == nil)
+  }
+
+  @Test("a valid state object gives its outcome")
+  func validStateObject() {
+    #expect(
+      WorkflowStateReport.validated(
+        stateObject: data(
+          #"{"feature_id":"f","state":"approved","terminal":true,"outcome":"state_reported"}"#),
+        requestedID: "f")
+        == WorkflowStateReport(featureID: "f", outcome: .stateReported(.approved)))
+    #expect(
+      WorkflowStateReport.validated(
+        stateObject: data(#"{"feature_id":"f","outcome":"state_invalid"}"#), requestedID: "f")
+        == WorkflowStateReport(featureID: "f", outcome: .stateInvalid))
+  }
 }

@@ -27,6 +27,16 @@ public enum PlainText {
     return String(text.prefix(limit - 1)) + "…"
   }
 
+  /// `text` cut to at most `limit` characters by removing its middle, replaced with "…"; for paths,
+  /// whose start and file name both matter (spec 002 contracts/ui-surface.md).
+  public static func truncatedMiddle(_ text: String, to limit: Int) -> String {
+    guard text.count > limit else { return text }
+    guard limit > 1 else { return limit == 1 ? "…" : "" }
+    let kept = limit - 1
+    let head = (kept + 1) / 2
+    return String(text.prefix(head)) + "…" + String(text.suffix(kept - head))
+  }
+
   private static func needsReplacement(_ scalar: Unicode.Scalar) -> Bool {
     switch scalar.value {
     case 0x202A...0x202E, 0x2066...0x2069, 0x2028, 0x2029: true

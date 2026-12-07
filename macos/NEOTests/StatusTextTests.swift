@@ -100,4 +100,119 @@ struct StatusTextTests {
     let short = unknown(.timedOut)
     #expect(english.menu(short) == english.full(short))
   }
+
+  // MARK: Update mode line (spec 002, contracts/ui-surface.md)
+
+  @Test("the seven update modes in English and Spanish")
+  func modes() {
+    let cases: [(UpdateMode, String, String)] = [
+      (.live, "Live updates: on", "Actualización en vivo: activa"),
+      (.starting, "Live updates: starting…", "Actualización en vivo: iniciando…"),
+      (
+        .restarting(attempt: 3), "Live updates: reconnecting; checking every 30 s",
+        "Actualización en vivo: reconectando; consulta cada 30 s"
+      ),
+      (
+        .unavailable(detail: "limit reached", remedy: "raise it"),
+        "Live updates unavailable: limit reached raise it; checking every 30 s",
+        "Actualización en vivo no disponible: limit reached raise it; consulta cada 30 s"
+      ),
+      (
+        .unsupported, "This ai-dev has no live updates; checking every 30 s",
+        "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"
+      ),
+      (
+        .notRetried(.projectGone), "Live updates stopped for this feature; checking every 30 s",
+        "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+      ),
+      (
+        .notRetried(.rejected), "Live updates stopped for this feature; checking every 30 s",
+        "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+      ),
+      (.off, "Live updates: off", "Actualización en vivo: desactivada"),
+    ]
+    for (mode, englishText, spanishText) in cases {
+      #expect(english.mode(mode) == englishText)
+      #expect(spanish.mode(mode) == spanishText)
+    }
+  }
+
+  @Test("detail and remedy are omitted when absent and inserted as plain text")
+  func unavailableParts() {
+    #expect(
+      english.mode(.unavailable(detail: "only detail", remedy: nil))
+        == "Live updates unavailable: only detail; checking every 30 s")
+    #expect(
+      spanish.mode(.unavailable(detail: nil, remedy: "only remedy"))
+        == "Actualización en vivo no disponible: only remedy; consulta cada 30 s")
+    #expect(
+      english.mode(.unavailable(detail: nil, remedy: nil))
+        == "Live updates unavailable; checking every 30 s")
+    #expect(
+      spanish.mode(.unavailable(detail: nil, remedy: nil))
+        == "Actualización en vivo no disponible; consulta cada 30 s")
+    #expect(
+      english.mode(.unavailable(detail: "a\nb\u{202E}c", remedy: "%@ %d"))
+        == "Live updates unavailable: a b c %@ %d; checking every 30 s")
+  }
+
+  // MARK: ai-dev line and the manual path reason (spec 002 contracts/ui-surface.md)
+
+  @Test("the ai-dev line in English and Spanish")
+  func aiDevLine() {
+    let path = "/usr/local/bin/ai-dev"
+    let cases: [(AIDevInUse?, String, String)] = [
+      (
+        AIDevInUse(path: path, version: "v0.5.2", source: .automatic, usable: true),
+        "ai-dev: /usr/local/bin/ai-dev (v0.5.2, found automatically)",
+        "ai-dev: /usr/local/bin/ai-dev (v0.5.2, encontrado automáticamente)"
+      ),
+      (
+        AIDevInUse(path: path, version: "v0.5.2", source: .manual(path: path), usable: true),
+        "ai-dev: /usr/local/bin/ai-dev (v0.5.2, set by hand)",
+        "ai-dev: /usr/local/bin/ai-dev (v0.5.2, fijado a mano)"
+      ),
+      (
+        AIDevInUse(path: path, version: nil, source: .manual(path: path), usable: false),
+        "ai-dev: /usr/local/bin/ai-dev (set by hand, cannot run)",
+        "ai-dev: /usr/local/bin/ai-dev (fijado a mano, no se puede ejecutar)"
+      ),
+      (
+        AIDevInUse(path: path, version: nil, source: .automatic, usable: true),
+        "ai-dev: /usr/local/bin/ai-dev (version unknown, found automatically)",
+        "ai-dev: /usr/local/bin/ai-dev (versión desconocida, encontrado automáticamente)"
+      ),
+      (
+        AIDevInUse(path: path, version: nil, source: .manual(path: path), usable: true),
+        "ai-dev: /usr/local/bin/ai-dev (version unknown, set by hand)",
+        "ai-dev: /usr/local/bin/ai-dev (versión desconocida, fijado a mano)"
+      ),
+      (nil, "ai-dev: not found", "ai-dev: no encontrado"),
+    ]
+    for (inUse, englishText, spanishText) in cases {
+      #expect(english.aiDevLine(inUse) == englishText)
+      #expect(spanish.aiDevLine(inUse) == spanishText)
+    }
+  }
+
+  @Test("a path over 60 characters is cut in the middle; path and version are plain text")
+  func aiDevLinePath() {
+    let path = "/Users/me/" + String(repeating: "x", count: 80) + "/bin/ai-dev"
+    let line = english.aiDevLine(
+      AIDevInUse(path: path, version: "v1\n\u{202E}%@", source: .automatic, usable: true))
+    let cut = PlainText.truncatedMiddle(path, to: 60)
+    #expect(cut.count == 60)
+    #expect(line == "ai-dev: \(cut) (v1 %@, found automatically)")
+  }
+
+  @Test("the manual path reason, with the path verbatim")
+  func manualReason() {
+    let status = unknown(.manualAIDevUnusable(path: "/Users/me/my tools/ai-dev"))
+    #expect(
+      english.full(status)
+        == "The ai-dev set by hand is missing or cannot run: /Users/me/my tools/ai-dev")
+    #expect(
+      spanish.full(status)
+        == "El ai-dev fijado a mano no existe o no se puede ejecutar: /Users/me/my tools/ai-dev")
+  }
 }

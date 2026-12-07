@@ -44,4 +44,18 @@ struct PlainTextTests {
     let emoji = String(repeating: "👩‍💻", count: 70)
     #expect(PlainText.truncated(emoji, to: 60).count == 60)
   }
+
+  @Test("middle truncation keeps both ends, with … in the middle, counting characters")
+  func middleTruncation() {
+    let short = String(repeating: "a", count: 60)
+    #expect(PlainText.truncatedMiddle(short, to: 60) == short)
+    let path = "/Users/me/" + String(repeating: "x", count: 80) + "/bin/ai-dev"
+    let cut = PlainText.truncatedMiddle(path, to: 60)
+    #expect(cut.count == 60)
+    #expect(cut.hasPrefix("/Users/me/x"))
+    #expect(cut.hasSuffix("x/bin/ai-dev"))
+    #expect(cut.contains("…"))
+    #expect(cut.filter { $0 == "…" }.count == 1)
+    #expect(PlainText.truncatedMiddle(String(repeating: "ñ", count: 61), to: 60).count == 60)
+  }
 }

@@ -79,6 +79,40 @@ enum Fixtures {
   static func synthetic(_ name: String) throws -> FixtureCase {
     try load(synthetic.appending(path: name))
   }
+
+  // MARK: ai-dev watch (spec 002, contracts/fixtures-and-fake.md)
+
+  /// The real `watch` cases captured from ai-dev v0.5.2.
+  static let realWatchCaseNames = [
+    "help", "snapshot-implemented", "snapshot-feature-unknown", "snapshot-option-like-id",
+    "snapshot-state-invalid", "usage-dotdot", "whitespace-id", "approval-live",
+  ]
+
+  /// The hand-written `watch` cases; every one but `usage` observes the feature id `implemented`.
+  static let syntheticWatchCaseNames = [
+    "seq-gap", "repeat-seq", "resync", "no-snapshot-first", "other-schema", "not-json",
+    "unknown-event-and-members", "feature-removed", "other-feature", "watch-unavailable",
+    "project-gone", "internal-error", "approval-without-gate", "usage",
+  ]
+
+  static func realWatch(_ name: String) throws -> FixtureCase {
+    try load(real.appending(path: "watch/\(name)"))
+  }
+
+  static func syntheticWatch(_ name: String) throws -> FixtureCase {
+    try load(synthetic.appending(path: "watch/\(name)"))
+  }
+
+  /// A case's standard output split into lines without their `\n`. An unterminated last line is kept
+  /// as a line; an empty output gives no lines.
+  static func lines(of fixture: FixtureCase) -> [Data] {
+    var lines = fixture.standardOutput.split(
+      separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false
+    )
+    .map { Data($0) }
+    if lines.last?.isEmpty == true { lines.removeLast() }
+    return lines
+  }
 }
 
 struct FixturesTests {
@@ -90,6 +124,21 @@ struct FixturesTests {
       #expect(Array(fixture.argv.dropLast()) == ["workflow", "state", "--format", "json", "--"])
     }
     #expect(try Fixtures.version().argv == ["version", "--format", "json"])
+  }
+
+  @Test("the watch fixtures have every case of the spec 002 contract")
+  func watchCasesPresent() throws {
+    for name in Fixtures.realWatchCaseNames {
+      let fixture = try Fixtures.realWatch(name)
+      #expect(fixture.argv.first == "watch")
+    }
+    for name in Fixtures.syntheticWatchCaseNames {
+      let fixture = try Fixtures.syntheticWatch(name)
+      // Every synthetic case is replayed through the live form NEO uses.
+      #expect(Array(fixture.argv.dropLast()) == ["watch", "--format", "json", "--feature"])
+    }
+    #expect(Fixtures.lines(of: try Fixtures.syntheticWatch("seq-gap")).count == 4)
+    #expect(Fixtures.lines(of: try Fixtures.syntheticWatch("usage")).isEmpty)
   }
 
   @Test("a missing fixture directory fails with a clear message")
