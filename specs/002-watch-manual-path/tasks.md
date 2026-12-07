@@ -478,7 +478,7 @@ choose the item. The injected opener receives exactly the fixed address. On hard
 - [X] T059 Run G9: `/code-review` on the branch diff against `dev`. Resolve every correctness finding, record the findings and resolutions in `evidence.md`, and re-run `scripts/ci-gates.sh`.
 - [X] T060 Run G10: re-check the eight principles of plan.md's Constitution Check against the finished code, and update that section in `specs/002-watch-manual-path/plan.md`.
 - [X] T061 ⚠️ OWNER Ask the owner whether to report the W12 finding (a whitespace `--feature` gives `internal_error` instead of a usage error) in the ai-dev repository. Do it only if asked, and record the answer in `evidence.md`.
-- [ ] T062 Comment in Jira and tell the owner each time:
+- [X] T062 Comment in Jira and tell the owner each time:
   - Comment on ANP-18 and ANP-15 with links to the evidence.
   - Move a ticket to Done only if its evidence is complete; ANP-15 is complete only if spec 001's half (automatic search, version check) is also done.
 - [ ] T063 ⚠️ OWNER Propose a Conventional Commits message, e.g. `feat(macos): live updates with ai-dev watch and a manual ai-dev path (ANP-18, ANP-15, 002)`.

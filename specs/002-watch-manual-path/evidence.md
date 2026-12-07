@@ -50,6 +50,8 @@ These are the owner's words. Each is a declared, unauthenticated assertion.
 | 2026-12-07 | Do the other Spanish texts read naturally (M17)? | "Sí, suenan bien" |
 | 2026-12-07 | Report the W12 finding in the ai-dev repository (T061)? | "no lo reportes, pero generame un archivo .md para trabajarlo despues" |
 | 2026-12-07 | Commit the working tree (T063)? | "Haz commit de los cambios del árbol de trabajo con un mensaje adecuado." (commit only; push and pull request not yet asked) |
+| 2026-12-07 | Open the pull request into `dev` | The owner chose "Create PR" in the app |
+| 2026-12-07 | Comment on ANP-18 and ANP-15 (T062)? | "Sí, coméntalos" |
 
 ## Quality gates
 
@@ -110,9 +112,9 @@ functions; "gates" means `scripts/ci-gates.sh`.
 | SC-002 20 unrelated changes, 0 face changes | M11: 0 publications, same process; `LiveUpdaterTests/otherFeature` |
 | SC-003 9 failure cases | `LiveUpdaterTests` (exit, `watch_unavailable`, `project_gone`, usage error, gap, resync, unreadable line, other schema, stall); M12 |
 | SC-004 3 manual path checks | M13 (read with the copy, kept after restart, automatic search back) |
-| SC-005 0 processes after quit, 10 cycles | `LiveUpdaterTests/stopLeavesNothing`, `ChildProcessRegistryTests`; M15 (pending) |
+| SC-005 0 processes after quit, 10 cycles | `LiveUpdaterTests/stopLeavesNothing`, `ChildProcessRegistryTests`; M15 (Pass: 10 of 10 cycles) |
 | SC-006 project unchanged | `AIDevClientTests/projectUnchanged`; M16 (M12 only, see its row) |
-| SC-007 no extra processes in 5 minutes | M15 (pending) |
+| SC-007 no extra processes in 5 minutes | M15 (Pass: 1 child process, the live `watch`, in 5 minutes) |
 
 ## Task log
 
@@ -157,6 +159,8 @@ functions; "gates" means `scripts/ci-gates.sh`.
 | T061 | 2026-12-07 | Not reported, at the owner's request. The note [notes/w12-ai-dev-whitespace-feature-id.md](notes/w12-ai-dev-whitespace-feature-id.md) holds the reproduction, the output of v0.6.0, the contract rule, a likely cause and checks for a fix |
 | T054 | 2026-12-07 | Final run of `scripts/ci-gates.sh` on the final tree: all gates passed (see *Quality gates*) |
 | T063 (commit) | 2026-12-07 | All spec 002 changes committed on `feature/002-watch-manual-path` at the owner's request, after T054. Not pushed; no pull request yet |
+| T063 (push, PR) | 2026-12-07 | Branch pushed; pull request https://github.com/germanmunozs/ai-dev-companion/pull/3 opened into `dev`, ready for review |
+| T062 | 2026-12-07 | Jira comments with the acceptance criteria mapped to evidence and links to the PR and this file: ANP-18 comment 10005, ANP-15 comment 10006 (ANP-15 also cites spec 001 FR-012 and FR-013, merged in PR #1). Both tickets left in To Do until the PR is merged. SC-005 and SC-007 in *Traceability* corrected from "M15 (pending)" to Pass |
 
 ## Deviations
 
