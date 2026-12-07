@@ -52,6 +52,9 @@ These are the owner's words. Each is a declared, unauthenticated assertion.
 | 2026-12-07 | Commit the working tree (T063)? | "Haz commit de los cambios del árbol de trabajo con un mensaje adecuado." (commit only; push and pull request not yet asked) |
 | 2026-12-07 | Open the pull request into `dev` | The owner chose "Create PR" in the app |
 | 2026-12-07 | Comment on ANP-18 and ANP-15 (T062)? | "Sí, coméntalos" |
+| 2026-12-07 | Push the CI test fix to the pull request? | "Sí, súbela" |
+| 2026-12-07 | Move the tickets to Done after the merge | "Ya hice el merge, pasa los tickets a Done" |
+| 2026-12-07 | Prepare this closeout on a new branch from `dev` with a pull request | "Sí, prepáralo" |
 
 ## Quality gates
 
@@ -162,6 +165,8 @@ functions; "gates" means `scripts/ci-gates.sh`.
 | T063 (push, PR) | 2026-12-07 | Branch pushed; pull request https://github.com/germanmunozs/ai-dev-companion/pull/3 opened into `dev`, ready for review |
 | T062 | 2026-12-07 | Jira comments with the acceptance criteria mapped to evidence and links to the PR and this file: ANP-18 comment 10005, ANP-15 comment 10006 (ANP-15 also cites spec 001 FR-012 and FR-013, merged in PR #1). Both tickets left in To Do until the PR is merged. SC-005 and SC-007 in *Traceability* corrected from "M15 (pending)" to Pass |
 | CI fix | 2026-12-07 | CI run 47934378767 (commit `f31f976`, docs only) failed in G3: `StreamingProcessTests` "lines are delivered as they are printed" measured less than 1 s between the first and last line, against about 1.5 s of real spacing (0.5 s per line). The same code passed CI on `6c3b002`, so the first line was likely read late on the loaded runner. The test now spaces lines 1 s apart (about 3 s first to last) and still asks for 1 s. `StreamingProcess` unchanged. `scripts/ci-gates.sh` passed locally afterwards (89 and 81 tests, 0 warnings) |
+| T063 (merge) | 2026-12-07 | The owner merged https://github.com/germanmunozs/ai-dev-companion/pull/3 into `dev` (merge commit `05842d2`, 23:07 UTC). Its last CI run, 47937573040 on `e3df432`, passed G1–G7 |
+| T062 (Done) | 2026-12-07 | After the merge, at the owner's request, ANP-18 and ANP-15 moved to Done in Jira. Evidence: the comments 10005 and 10006 and this file. ANP-15's other half is spec 001 FR-012 and FR-013, also in `dev` |
 
 ## Deviations
 
