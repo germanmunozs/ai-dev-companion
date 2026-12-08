@@ -6,7 +6,7 @@ Aquí se registran todos los cambios importantes de NEO. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), y las versiones siguen
 [Versionado Semántico](https://semver.org/lang/es/).
 
-## [0.1.0] - 2026-12-07
+## [0.1.0] - 2026-12-08
 
 La primera versión de NEO para macOS.
 
