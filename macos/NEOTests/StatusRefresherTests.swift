@@ -7,7 +7,11 @@ import Testing
 
 /// FR-015 and research R11: one refresh at a time, coalesced requests, the target read when a refresh
 /// starts, `updateTarget` writes the settings and requests one refresh.
+///
+/// The time limit turns a test that waits forever into a failure, instead of a CI job that hangs until
+/// its own timeout.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct StatusRefresherTests {
   /// An observing function that suspends each call until the test releases it.
   private actor GatedObserver {
@@ -32,6 +36,10 @@ struct StatusRefresherTests {
       if !gates.isEmpty { gates.removeFirst().resume() }
     }
 
+    func releaseAll() {
+      while !gates.isEmpty { gates.removeFirst().resume() }
+    }
+
     func setResult(_ observation: ObservationResult) { result = observation }
   }
 
@@ -51,6 +59,28 @@ struct StatusRefresherTests {
       try? await Task.sleep(for: .milliseconds(2))
     }
     Issue.record("observer never reached \(count) waiting calls")
+  }
+
+  @MainActor private final class Flag {
+    var isSet = false
+  }
+
+  /// Releases suspended calls until no poll runs or is pending, for up to about 2 s. With a timer
+  /// running, a tick can queue one more poll at any moment, so a fixed number of `releaseOne()` calls
+  /// followed by `waitUntilIdle()` could wait forever on a poll nobody releases.
+  private func releaseUntilIdle(_ observer: GatedObserver, _ refresher: StatusRefresher) async {
+    let idle = Flag()
+    let waiter = Task {
+      await refresher.waitUntilIdle()
+      idle.isSet = true
+    }
+    for _ in 0..<1000 {
+      await observer.releaseAll()
+      if idle.isSet { return }
+      try? await Task.sleep(for: .milliseconds(2))
+    }
+    waiter.cancel()
+    Issue.record("the refresher never became idle")
   }
 
   @Test("requests during a refresh produce exactly one more, never two at once")
@@ -224,10 +254,12 @@ struct StatusRefresherTests {
     await observer.releaseOne()
     // A tick polls while not live.
     await waitForWaiting(observer, 1)
-    await observer.releaseOne()
-    await refresher.waitUntilIdle()
+    #expect(await observer.targets.count >= 2)
+    // Go live before releasing that poll. A tick that lands while it is suspended queues one more poll
+    // (coalescing), so release every poll until the refresher is idle; once live, ticks queue none.
     live.send(.mode(.live))
     #expect(await eventually { refresher.mode == .live })
+    await releaseUntilIdle(observer, refresher)
     let before = await observer.targets.count
     try? await Task.sleep(for: .milliseconds(400))
     #expect(await observer.targets.count == before)
@@ -378,8 +410,7 @@ struct StatusRefresherTests {
     await waitForWaiting(observer, 1)
     live.send(.mode(.live))
     #expect(await eventually { refresher.mode == .live })
-    await observer.releaseOne()
-    await refresher.waitUntilIdle()
+    await releaseUntilIdle(observer, refresher)
     let before = await observer.targets.count
     try? await Task.sleep(for: .milliseconds(400))
     #expect(await observer.targets.count == before)
