@@ -1,0 +1,39 @@
+# ai-dev falso
+
+`ai-dev` es aquí un script POSIX `sh` que reproduce casos de fixtures, para que los tests de integración
+de NEO nunca ejecuten el ai-dev real (research R17). Los contratos son
+[contracts/fixtures-and-fake.md](../../specs/001-notch-prototype/contracts/fixtures-and-fake.md) de la
+spec 001 y, para las formas de watch,
+[contracts/fixtures-and-fake.md](../../specs/002-watch-manual-path/contracts/fixtures-and-fake.md) de la
+spec 002;
+cambiarlo obliga a cambiar ese archivo y todas las suites de tests que usan el falso.
+
+| Invocación | Comportamiento |
+|---|---|
+| `version --format json` | reproduce `$FAKE_AIDEV_VERSION_CASE` |
+| `workflow state --format json -- <id>` | reproduce `$FAKE_AIDEV_CASES/<id>/`, o `$FAKE_AIDEV_CASES/feature-unknown/` si ese directorio no existe; un id vacío, `.`, `..` o que contiene `/` nunca nombra un caso |
+| `watch --help` | reproduce `$FAKE_AIDEV_WATCH_HELP_CASE` |
+| `watch --format json --feature <id>` (exactamente estos 5 argumentos) | reproduce `$FAKE_AIDEV_WATCH_CASES/<id>/stdout` línea por línea, esperando `FAKE_AIDEV_LINE_DELAY` segundos antes de cada línea (una última línea sin terminar queda sin terminar). Después, con `FAKE_AIDEV_WATCH_HOLD` definida, sigue corriendo hasta recibir una señal; ante SIGTERM imprime una línea `watch_stopped` `signal` con el `seq` siguiente y sale con 0. Sin ella, escribe el `stderr` del caso y sale con su `exit`. Un id vacío, `.`, `..` o que contiene `/` reproduce `$FAKE_AIDEV_WATCH_CASES/usage/`; un id sin directorio de caso recibe la línea de uso, código 2 |
+| cualquier otra cosa | una línea de uso en la salida de error, código 2 |
+
+| Variable | Obligatoria | Significado |
+|---|---|---|
+| `FAKE_AIDEV_CASES` | sí | directorio de casos de `workflow state`, normalmente `fixtures/ai-dev/v0.5.2/workflow-state` |
+| `FAKE_AIDEV_VERSION_CASE` | sí | directorio de caso que se reproduce para `version` |
+| `FAKE_AIDEV_DELAY` | no | segundos de espera antes de responder |
+| `FAKE_AIDEV_ARGV_LOG` | no | archivo al que cada ejecución añade sus argumentos, uno por línea, y luego una línea vacía |
+| `FAKE_AIDEV_WATCH_HELP_CASE` | para `watch --help` | directorio de caso que se reproduce para `watch --help`, normalmente `fixtures/ai-dev/v0.5.2/watch/help` |
+| `FAKE_AIDEV_WATCH_CASES` | para `watch --format json` | directorio de casos de watch nombrados por id de feature; los tests copian un escenario de [synthetic/watch/](synthetic/watch/) o de `fixtures/ai-dev/v0.5.2/watch/` bajo el id que observan |
+| `FAKE_AIDEV_LINE_DELAY` | no | segundos de espera antes de cada línea de watch (por defecto 0) |
+| `FAKE_AIDEV_WATCH_HOLD` | no | si está definida, sigue corriendo tras la última línea de watch hasta recibir una señal |
+
+"Reproducir" significa: escribir sin cambios el `stdout` y el `stderr` del caso y salir con el código de
+`exit`. El falso no escribe nada más, y nunca dentro del directorio de trabajo.
+
+Los casos escritos a mano, que un ai-dev real no puede producir a voluntad, están en
+[synthetic/](synthetic/), y los de watch en [synthetic/watch/](synthetic/watch/).
+
+`ignore-term` es un ayudante de tests aparte, no una forma de ai-dev. Ignora SIGTERM, imprime una línea y
+luego duerme hasta que lo matan. `StreamingProcessTests` lo usa para comprobar el plazo antes de SIGKILL;
+el test debe esperar su línea antes de detenerlo, porque un SIGTERM anterior a la instalación del trap lo
+termina. Vive aquí, fuera de `macos/`, para que el gate G5 siga limpio.

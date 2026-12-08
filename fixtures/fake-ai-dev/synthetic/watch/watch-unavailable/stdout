@@ -1,0 +1,1 @@
+{"schema_version":"ai-dev.watch/v1","seq":1,"type":"watch_stopped","time":"2026-12-07T00:00:01.000Z","project":"/tmp/neo-synthetic-project","data":{"reason":"watch_unavailable","detail":"inotify watch limit reached (fs.inotify.max_user_watches)","remedy":"sudo sysctl fs.inotify.max_user_watches=524288"}}

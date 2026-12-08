@@ -76,6 +76,26 @@ fixes). This is a declared, unauthenticated assertion. Resulting changes:
   for, up to the 10-second limit of FR-016). The other changes (tests for the menu, accessibility and
   single instance; Spanish copies of the fixture READMEs) are in the plan and tasks.
 
+### Session 2026-12-06 (implementation, M8)
+
+M8 showed that VoiceOver cannot reach NEO's non-activating panel, so US4 acceptance scenario 3 and the
+VoiceOver part of FR-019 are not met; the status stays available as text in NEO's menu (plan.md *Risks*
+fallback). Asked whether to approve this as an exception to constitution principle V for this
+prototype, resolved in ANP-32, the owner answered on 2026-12-06: "Sí, apruébala". This is a declared,
+unauthenticated assertion. FR-019 and US4 keep their wording; the gap is tracked in `evidence.md` and
+ANP-32.
+
+### Session 2026-12-06 (bugfix: feature id separator)
+
+The code review of 2026-12-06 (finding 4, `evidence.md` *Code review (T074)*) found that a feature id
+starting with `-`, such as `--help`, was read by ai-dev as an option, so NEO showed *Unknown* with a
+misleading reason instead of "does not exist". ai-dev parses `workflow state` with Go's `flag` package
+since v0.4.0, which stops reading options at `--`, and ai-dev's own guide suggests
+`ai-dev workflow state -- <feature>`. Asked how to take the fix through SDD, the owner answered on
+2026-12-06 "Hagamos el bugfix del `--` antes del id" and chose "Amend spec 001". This is a declared,
+unauthenticated assertion. Changes: FR-010 and FR-011 put `--` before the id; the argv contract, the
+fixtures (captured again) and the fake follow; tasks T078–T085. The owner approved these amendments on
+2026-12-06 ("Sí, apruébalas"), a declared, unauthenticated assertion.
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - NEO lives in the notch (Priority: P1)
@@ -231,11 +251,12 @@ status as text, refreshes it, chooses what to observe and quits.
 
 **State (ANP-9)**
 
-- **FR-010**: NEO MUST obtain a feature's state only by running `ai-dev workflow state <feature-id>
-  --format json` in the chosen project's folder. It MUST NOT read, watch or write ai-dev's files
+- **FR-010**: NEO MUST obtain a feature's state only by running `ai-dev workflow state --format json --
+  <feature-id>` in the chosen project's folder (the `--` makes ai-dev read the id as an id even when it
+  starts with `-`; amended 2026-12-06). It MUST NOT read, watch or write ai-dev's files
   (`specs/*/workflow-state.json`, `.ai-dev/*`) or any other file of the project.
 - **FR-011**: NEO MUST run ai-dev directly, never through a shell, passing the feature id unchanged as a
-  single argument.
+  single argument, after `--`.
 - **FR-012**: NEO MUST find ai-dev when it is installed in any directory of NEO's own process search
   path (`PATH`), in `~/.local/bin`, in `/opt/homebrew/bin` or in `/usr/local/bin`, including when NEO is
   opened from Finder. Directories that only the user's shell adds to its search path are not searched,

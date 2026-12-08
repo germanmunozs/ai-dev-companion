@@ -1,0 +1,35 @@
+# Runs NEO's automated quality gates G1-G7 (scripts/ci-gates.sh) on every pull request into dev or
+# main and on every push to them. No secrets and no signing identity: builds are signed ad hoc.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Gates G1-G7 (macOS)
+    # GitHub's Xcode 27 image (macOS 27, Apple Silicon); see actions/runner-images.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # The Xcode NEO is developed with (CLAUDE.md §8); the image's default may be older.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run gates G1-G7
+        run: scripts/ci-gates.sh

@@ -1,0 +1,1 @@
+Usage: ai-dev watch [--format text|json] [--feature <id>]... [--debounce <duration>] [--heartbeat <duration>] [--environment-interval <duration>] [--once]

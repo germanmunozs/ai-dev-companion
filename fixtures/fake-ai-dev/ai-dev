@@ -1,0 +1,103 @@
+#!/bin/sh
+# Fake ai-dev for NEO's integration tests (spec 001 research R17 and contracts/fixtures-and-fake.md;
+# spec 002 research W13 and contracts/fixtures-and-fake.md for the watch forms).
+# Replays fixture case directories; writes nothing except to standard output, standard
+# error and the optional FAKE_AIDEV_ARGV_LOG, never inside the working directory.
+
+if [ -n "${FAKE_AIDEV_ARGV_LOG:-}" ]; then
+	for arg in "$@"; do
+		printf '%s\n' "$arg" >>"$FAKE_AIDEV_ARGV_LOG"
+	done
+	printf '\n' >>"$FAKE_AIDEV_ARGV_LOG"
+fi
+
+if [ -n "${FAKE_AIDEV_DELAY:-}" ]; then
+	sleep "$FAKE_AIDEV_DELAY"
+fi
+
+usage() {
+	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | watch --help | watch --format json --feature <feature-id>" >&2
+	exit 2
+}
+
+# Writes the case's stdout and stderr unchanged, then exits with its code.
+replay() {
+	[ -d "$1" ] || usage
+	cat "$1/stdout"
+	cat "$1/stderr" >&2
+	exit "$(cat "$1/exit")"
+}
+
+if [ $# -eq 3 ] && [ "$1" = "version" ] && [ "$2" = "--format" ] && [ "$3" = "json" ]; then
+	replay "${FAKE_AIDEV_VERSION_CASE:?FAKE_AIDEV_VERSION_CASE is not set}"
+fi
+
+# Only the form NEO uses (FR-010, FR-011): the feature id after `--`.
+if [ $# -eq 6 ] && [ "$1" = "workflow" ] && [ "$2" = "state" ] && [ "$3" = "--format" ] &&
+	[ "$4" = "json" ] && [ "$5" = "--" ]; then
+	cases="${FAKE_AIDEV_CASES:?FAKE_AIDEV_CASES is not set}"
+	id="$6"
+	# No path traversal: these ids never name a case directory.
+	case "$id" in
+	"" | . | .. | */*) replay "$cases/feature-unknown" ;;
+	esac
+	if [ -d "$cases/$id" ]; then
+		replay "$cases/$id"
+	fi
+	replay "$cases/feature-unknown"
+fi
+
+if [ $# -eq 2 ] && [ "$1" = "watch" ] && [ "$2" = "--help" ]; then
+	replay "${FAKE_AIDEV_WATCH_HELP_CASE:?FAKE_AIDEV_WATCH_HELP_CASE is not set}"
+fi
+
+# Replays a watch case line by line: each line after FAKE_AIDEV_LINE_DELAY seconds (default 0), an
+# unterminated last line without a newline. Then, with FAKE_AIDEV_WATCH_HOLD set, runs until a signal
+# and answers SIGTERM like ai-dev: one watch_stopped "signal" line with the next seq, exit 0. Without
+# it, writes the case's stderr and exits with its code.
+watch_replay() {
+	[ -d "$1" ] || usage
+	delay="${FAKE_AIDEV_LINE_DELAY:-0}"
+	last=0
+	# The trap is in place before the first line, so a SIGTERM sent right after any line is answered.
+	if [ -n "${FAKE_AIDEV_WATCH_HOLD:-}" ]; then
+		sleeper=""
+		trap 'kill "$sleeper" 2>/dev/null
+printf "{\"schema_version\":\"ai-dev.watch/v1\",\"seq\":%s,\"type\":\"watch_stopped\",\"time\":\"2026-12-07T00:00:00.000Z\",\"project\":\"/tmp/neo-synthetic-project\",\"data\":{\"reason\":\"signal\"}}\n" "$((last + 1))"
+exit 0' TERM
+	fi
+	while IFS= read -r line; do
+		[ "$delay" = 0 ] || sleep "$delay"
+		# seq is read before the line is printed, so the trap never answers with a seq already sent.
+		seq="$(printf '%s' "$line" | grep -o '"seq":[0-9]*' | head -n 1 | sed 's/"seq"://')"
+		[ -z "$seq" ] || last="$seq"
+		printf '%s\n' "$line"
+	done <"$1/stdout"
+	if [ -n "$line" ]; then
+		[ "$delay" = 0 ] || sleep "$delay"
+		printf '%s' "$line"
+	fi
+	if [ -n "${FAKE_AIDEV_WATCH_HOLD:-}" ]; then
+		while :; do
+			sleep 1 &
+			sleeper=$!
+			wait "$sleeper"
+		done
+	fi
+	cat "$1/stderr" >&2
+	exit "$(cat "$1/exit")"
+}
+
+# Only the live form NEO uses (spec 002 FR-001): the feature id as its own element after --feature.
+if [ $# -eq 5 ] && [ "$1" = "watch" ] && [ "$2" = "--format" ] && [ "$3" = "json" ] &&
+	[ "$4" = "--feature" ]; then
+	watch_cases="${FAKE_AIDEV_WATCH_CASES:?FAKE_AIDEV_WATCH_CASES is not set}"
+	id="$5"
+	# Ids ai-dev rejects as structurally invalid, and no path traversal.
+	case "$id" in
+	"" | . | .. | */*) watch_replay "$watch_cases/usage" ;;
+	esac
+	watch_replay "$watch_cases/$id"
+fi
+
+usage

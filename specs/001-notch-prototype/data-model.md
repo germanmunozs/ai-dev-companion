@@ -36,7 +36,7 @@ ignored.
 
 ## WorkflowStateReport
 
-Decoded from `ai-dev workflow state <id> --format json`.
+Decoded from `ai-dev workflow state --format json -- <id>`.
 
 | Field | JSON member | Presence |
 |---|---|---|
@@ -71,6 +71,9 @@ Either `completed(exitCode, standardOutput, standardError)` or a failure: `launc
 open (R7, amended 2026-12-05).
 
 ## Observation (input of the state engine)
+
+Swift type: `ObservationResult` (a type named `Observation` would hide Swift's `Observation` module,
+which the app's `@Observable` macro needs; amended 2026-12-06, T034/T044).
 
 What one refresh learned, in the order it is learned; the first failing step ends the refresh.
 
@@ -128,7 +131,8 @@ failed | unreadableOutput | timedOut | launchFailed                   -> unknown
 
 `ScreenDescriptor`: `id`, `frame`, `visibleFrame`, `safeAreaTop`, `auxiliaryTopLeft` (optional rect),
 `auxiliaryTopRight` (optional rect), `isBuiltin`, `isPrimary`, `menuBarFallbackHeight`. Read from
-`NSScreen` by the app; plain values in `NEOCore`.
+`NSScreen` by the app; plain values in `NEOCore`. Rectangles are `LayoutRect` values (`Double` edges):
+`CGRect` is not `Equatable` with Foundation alone (amended 2026-12-05, T011/T012).
 
 `Placement`: `screenID`, `mode` (`notchWing` or `pill`), `windowFrame`, `cornerRadius`, `faceRect`.
 Produced by the pure function `NotchLayout.placement(for: [ScreenDescriptor]) -> Placement?`
@@ -137,4 +141,5 @@ Produced by the pure function `NotchLayout.placement(for: [ScreenDescriptor]) ->
 Invariants (unit-tested): exactly one placement; `windowFrame` lies inside the chosen screen's `frame`;
 in `notchWing` mode the window's left edge equals the notch's left edge, its top equals the screen's top,
 its height equals the notch height and nothing extends left of or below the notch; in `pill` mode the
-window is horizontally centered.
+window is horizontally centered. `cornerRadius` is `h / 3` for the wing and `h / 2` for the pill
+(amended 2026-12-05, T021).

@@ -1,0 +1,102 @@
+# NEO — ai-dev Companion
+
+*English: [README.md](README.md)*
+
+NEO es un pequeño robot que vive junto al notch de tu Mac y muestra, de un vistazo, el estado de una
+feature de un proyecto que usa la CLI [ai-dev](https://github.com/germanmunozs/ai-dev). En una pantalla
+sin notch aparece como una píldora negra arriba, al centro.
+
+NEO es un **cliente** de ai-dev: toda la información sale de `ai-dev … --format json`. NEO nunca lee ni
+escribe los archivos de ai-dev y nunca cambia el estado de una feature.
+
+## Qué hace la v0.1.0
+
+- **Observa una feature de un proyecto.** Eliges ambos desde el menú de NEO.
+- **Muestra tres caras:**
+  - *Esperando tu revisión*, cuando la feature está `implemented`;
+  - *Reposo*, en cualquier otro estado del flujo;
+  - *Desconocida*, cuando el estado no se puede leer. El menú dice por qué.
+- **Se actualiza en vivo.** Sigue a `ai-dev watch` (ai-dev v0.4.0 o posterior), así que un cambio
+  hecho en la terminal aparece en unos 2 segundos. Cuando no hay actualización en vivo, consulta cada
+  30 segundos.
+- **Encuentra ai-dev solo.** Lo busca en tu `PATH`, `~/.local/bin`, `/opt/homebrew/bin` y
+  `/usr/local/bin`, y también acepta una ruta fijada a mano.
+- **Es silencioso.** No tiene icono en el Dock y nunca roba el foco. En reposo se midieron 0,027 % de
+  CPU y 25 MB de memoria ([medición](docs/measurements/anp-10-idle-macos.es.md)).
+- **En inglés y español,** según el idioma del sistema.
+
+## Requisitos
+
+- macOS 14 Sonoma o posterior, en Apple Silicon o Intel.
+- [ai-dev](https://github.com/germanmunozs/ai-dev#installation-and-requirements) v0.4.0 o posterior,
+  para la actualización en vivo.
+
+## Instalación
+
+1. Descarga `NEO-0.1.0-macos.dmg` o `NEO-0.1.0-macos.zip` desde la
+   [página de Releases](https://github.com/germanmunozs/ai-dev-companion/releases). `SHA256SUMS` tiene
+   sus sumas de verificación. Para comprobar una:
+
+   ```bash
+   shasum -a 256 -c SHA256SUMS --ignore-missing
+   ```
+
+2. **.dmg:** ábrelo y arrastra **NEO** a **Aplicaciones**. **.zip:** haz doble clic y mueve **NEO.app**
+   a `/Applications`.
+
+### Primera vez que lo abres
+
+NEO v0.1.0 todavía no está firmado con un Developer ID de Apple ni notarizado (ANP-29). La primera vez
+que lo abres, macOS dice que no puede verificar al desarrollador. Para abrirlo igual:
+
+1. Abre NEO una vez y cierra el aviso que muestra macOS.
+2. Abre **Ajustes del Sistema → Privacidad y seguridad**. En *Seguridad*, junto al mensaje sobre NEO,
+   haz clic en el botón para abrirlo igualmente (en inglés, **Open Anyway**) y confirma con tu contraseña o Touch ID.
+3. Abre NEO otra vez y elige **Abrir**.
+
+En macOS 14 también puedes hacer Control-clic en **NEO.app** en el Finder, elegir **Abrir** y confirmar.
+
+macOS recuerda tu decisión; las siguientes veces NEO se abre directamente.
+
+## Uso
+
+Haz clic derecho en NEO, o Control-clic, para abrir su menú:
+
+| Ítem | Qué hace |
+|---|---|
+| **Actualizar ahora** | Vuelve a leer el estado de la feature. |
+| **Elegir proyecto…** | Elige la carpeta del proyecto. |
+| **Feature…** | Fija el id de la feature a observar, por ejemplo `004-login`. |
+| **Fijar ruta de ai-dev…** / **Usar búsqueda automática** | Elige un ai-dev a mano, o vuelve a la búsqueda automática. |
+| **Instalar o actualizar ai-dev…** | Abre la página de instalación de ai-dev. Aparece solo cuando ai-dev falta, es antiguo o no se puede usar. |
+| **Salir de NEO** | Cierra NEO y detiene su `ai-dev watch`. |
+
+El menú también muestra el ai-dev en uso y si la actualización en vivo está activa.
+
+Con VoiceOver, NEO es un botón llamado "NEO" cuyo valor es el estado completo. Al pulsarlo se abre el
+menú.
+
+## Privacidad
+
+NEO no envía nada por la red. La única excepción es **Instalar o actualizar ai-dev…**, que abre una
+página fija en tu navegador cuando la eliges. NEO guarda su configuración en sus propias preferencias:
+el proyecto, la feature y la ruta de ai-dev. No pide ningún permiso.
+
+## Compilar desde el código
+
+Necesitas Xcode con el SDK de macOS.
+
+```bash
+xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' build
+```
+
+```bash
+scripts/ci-gates.sh
+```
+
+`scripts/package-macos.sh OUT` genera el `.zip` y el `.dmg` de la release. El flujo de desarrollo está
+descrito en [CLAUDE.md](CLAUDE.md), y las especificaciones están en [`specs/`](specs/).
+
+## Cambios
+
+Ver [CHANGELOG.es.md](CHANGELOG.es.md).

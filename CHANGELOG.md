@@ -1,0 +1,51 @@
+# Changelog
+
+*Español: [CHANGELOG.es.md](CHANGELOG.es.md)*
+
+All notable changes to NEO are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-07
+
+The first version of NEO for macOS.
+
+### Added
+
+- **NEO next to the notch** (ANP-7, spec 001).
+  - It appears in a black wing to the right of the notch.
+  - On a display without a notch, it appears as a black pill at the top center.
+  - It shows on every Space and over full-screen apps, never steals focus, and has no Dock icon.
+  - It moves to the right place when displays change.
+- **The real state of a feature** (ANP-9, spec 001).
+  - NEO reads it with `ai-dev workflow state --format json`. It never uses a shell and never reads
+    ai-dev's files.
+  - There are three faces, told apart by shape and not by color: *Waiting for your review*, *Idle* and
+    *Unknown*. *Unknown* always comes with the reason.
+- **Live updates** (ANP-18, spec 002).
+  - NEO follows `ai-dev watch --format json` (`ai-dev.watch/v1`), so a change made in the terminal
+    shows up within about 2 seconds.
+  - If the watch process stops, NEO restarts it with exponential backoff.
+  - Without live updates, NEO checks every 30 seconds.
+- **Finding ai-dev** (ANP-15, specs 001 and 002).
+  - Automatic search in the `PATH`, `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+  - A path set by hand.
+  - A check that ai-dev is v0.4.0 or later and supports `watch`.
+  - An **Install or Update ai-dev…** item, when ai-dev is missing, too old or unusable.
+- **A menu**, opened with a right-click or Control-click.
+  - It shows the status, the project, the ai-dev in use and the update mode.
+  - It lets you choose the project and the feature, set the ai-dev path, refresh, and quit.
+- **Accessibility and languages.** NEO is a VoiceOver button whose value is the full status; pressing it
+  opens the menu. All texts are in English and Spanish, and ai-dev's messages are shown
+  verbatim.
+- **Measured idle use** (ANP-10): 0.027 % CPU and 24.5 MB of memory on a MacBook Pro M1 Pro.
+
+### Known limitations
+
+- The app is signed ad hoc, not with a Developer ID, and is not notarized (ANP-29). macOS asks you to
+  confirm the first launch; see the README.
+- NEO watches one feature of one project at a time.
+- NEO has no panel, notifications or actions yet.
+- NEO's face is a placeholder until the final design.
+
+[0.1.0]: https://github.com/germanmunozs/ai-dev-companion/releases/tag/v0.1.0
