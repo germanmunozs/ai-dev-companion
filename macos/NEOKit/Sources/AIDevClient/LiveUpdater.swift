@@ -257,6 +257,9 @@ public actor LiveUpdater {
     let process = self.process
     self.process = nil
     session = nil
+    // The reader may not have reached `process.start` yet; `stop()` below makes that start refuse,
+    // so no child outlives its generation (CI flake on PR #10, G9 finding 1).
+    reader?.cancel()
     reader = nil
     startedAt = nil
     await process?.stop()
