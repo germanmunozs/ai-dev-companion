@@ -59,3 +59,34 @@ Kept: the G9 test in `LiveUpdaterTests`.
 - `LiveUpdaterTests` 10 times with 8 CPU-bound `yes` processes running alongside, to imitate a slower
   runner: 0 failures.
 - `scripts/ci-gates.sh`: `=== All gates passed ===`.
+
+## Timing tests that failed on CI (same branch)
+
+With the race fixed, CI run 50301328255 on PR #11 failed another spec 002 test: "each observation
+arrives within 2 s of its line (FR-006)", at `LiveUpdaterTests.swift:186`. The two observations
+arrived 0.36 s apart, where the test asked for more than 0.5 s. CI run 47934378767 (2026-12-07) had
+failed the same way in `StreamingProcessTests` "lines are delivered as they are printed, not when the
+child exits".
+
+**Cause:** these lower bounds compared two arrival times taken by the test's collector. On a busy runner
+the collector can receive the first update late, so the gap between arrivals shrinks below the bound,
+even though the product waited as it should. NEO's behavior is not affected.
+
+**Fix (tests only):**
+
+- `LiveUpdaterTests`: the latency, restart backoff, stall and resync lower bounds are now measured from
+  an instant taken before `setTarget`, before the child exists. By cause and effect, an update cannot
+  arrive before then plus the waits that must precede it (the fake's line delays or the backoff waits),
+  however late it is received. The upper bounds are unchanged. The backoff check is cumulative: at
+  least 100, 300 and 700 ms. A constant 100 ms wait would reach only 300 ms by the third restart, so
+  the check still shows the growth.
+- `StreamingProcessTests` "lines are delivered as they are printed": the fake now holds after its last
+  line, and the test checks that every line arrives before it stops the child. It no longer compares
+  arrival times. A 15 s watchdog stops the child only if the stream is broken.
+- `ChildProcessRegistryTests`: `terminateAll` must return within 500 ms instead of 100 ms. It only
+  sends signals, and 100 ms left no room for the runner to pause the test.
+- The G9 test waited for the last update to be `live`. When the snapshot observation came after `live`,
+  that wait ran out its full 10 s. It now waits for a `live` after the last `starting`.
+
+**Verification (2026-12-18, local):** the NEOKit tests passed 8 runs in a row, then 6 with no load
+and 6 with 12 CPU-bound `yes` processes: 0 failures, about 3 s per run instead of up to 12 s.
