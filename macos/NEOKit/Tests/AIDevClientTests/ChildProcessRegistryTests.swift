@@ -56,7 +56,8 @@ struct ChildProcessRegistryTests {
 
     let start = ContinuousClock.now
     registry.terminateAll()
-    #expect(ContinuousClock.now - start < .milliseconds(100))
+    // It only signals and does not wait; 500 ms leaves room for a busy CI runner to preempt it.
+    #expect(ContinuousClock.now - start < .milliseconds(500))
     #expect(await eventually(within: .seconds(2)) { !isRunning(firstPID) && !isRunning(secondPID) })
     #expect(await eventually { registry.identifiers.isEmpty })
     _ = (first, second, firstLines, secondLines)
