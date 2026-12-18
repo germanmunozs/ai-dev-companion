@@ -447,8 +447,9 @@ values (FR-015 to FR-018; research M6).
 - [X] T046 Jira: comment on ANP-40 to ANP-44 with the evidence for each, and tell the owner. Move a
   ticket to Done only with the evidence linked, and only once the pull request into `dev` is merged.
 
-  Comments posted 2026-12-18 on ANP-40 to ANP-44 (comment ids 10051–10055), owner told. No ticket
-  moved: Done waits for the merged pull request into `dev`.
+  Comments posted 2026-12-18 on ANP-40 to ANP-44 (comment ids 10051–10055), owner told. After the
+  merge of #9 into `dev` (`6bf1996`), ANP-38 to ANP-44 were moved to Done the same day, each with a
+  comment linking the pull request and `evidence.md` (comment ids 10056–10062).
 
 ---
 

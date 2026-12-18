@@ -31,6 +31,14 @@ These are the owner's words. Each is a declared, unauthenticated assertion.
 | 2026-12-08 | Apply the 10 fixes from the analysis, then start phase 1? | "Sí, aplícalas" |
 | 2026-12-08 | Phase 2, then phase 3, then phase 4? | "Sí, sigue" (each time) |
 | 2026-12-08 | An equal value does not notify: add a publish counter to the snapshot, or accept the VoiceOver change? | "Add a counter (Recommended)" (research M14) |
+| 2026-12-08 | Close the running NEO for the manual checks and the idle measurement? | "Sí, ciérralo" |
+| 2026-12-17 | Run the independent review (T045)? | "Sí, sigue" |
+| 2026-12-18 | Post the T046 comments on ANP-40 to ANP-44? | "Sí, publícalos" |
+| 2026-12-18 | Commit, push and open the pull request into `dev`? | "Sí, ábrelo" |
+| 2026-12-18 | Turn on Auto-fix for the pull request? | "Turn on Auto-fix" |
+| 2026-12-18 | Move ANP-40 to ANP-44 to Done after the merge | "Ya lo fusioné, mueve los tickets a Done" |
+| 2026-12-18 | Move ANP-39 and the epic ANP-38 to Done? | "Sí, muévelos" |
+| 2026-12-18 | Open the closeout pull request for spec 003? | "Sí, ábrelo" |
 
 ## FR-028: architecture record
 
@@ -451,3 +459,8 @@ results are within the noise of v0.1.0's (SC-003). Files: [summary.txt](evidence
 ## Independent review (T045)
 
 2026-12-17: `/code-review` at high effort on the whole uncommitted change against `dev` (app sources, tests, G8 scripts, CI). Result: no important issues.
+
+## Merge and Jira (closeout)
+
+- 2026-12-18: #9 (`feature/003-mvvm-architecture`, head `bb35c16`) merged into `dev` by the owner as `6bf1996`. Its CI run 50293759641 on `bb35c16` passed (`Gates G1-G7 (macOS)` job, which runs `scripts/ci-gates.sh`, G8 included).
+- Jira, 2026-12-18: evidence comments on ANP-40 to ANP-44 (10051–10055) before the merge; after it, merge comments and Done for ANP-40 to ANP-44 (10056–10060), ANP-39 (10061) and the epic ANP-38 (10062).
