@@ -1,0 +1,51 @@
+import AIDevClient
+import AppKit
+import NEOCore
+
+/// The composition root (ADR-007, spec 003 FR-026): it creates NEO's objects, connects them, and
+/// starts and stops them. It holds no state of its own and has no menu, dialog or presentation code.
+/// The only closures left adapt `AIDevClient`'s methods to the refresher's initializer.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  private var windowController: NotchWindowController?
+  private var refresher: StatusRefresher?
+  private var viewModel: NEOViewModel?
+
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    if AppEnvironment.isTestHost(ProcessInfo.processInfo.environment) {
+      Log.app.info("Running as the test host of NEOTests; launch checks skipped")
+      return
+    }
+    if SingleInstance.shouldQuitAtLaunch() {
+      Log.app.notice("Another NEO is already running; this instance quits")
+      NSApplication.shared.terminate(nil)
+      return
+    }
+    let settings = ObservationSettings()
+    // The stored manual path applies before the first observation (spec 002 US3).
+    let client = AIDevClient(locator: AIDevLocator(manualPath: settings.manualAIDevPath))
+    let live = LiveUpdater(client: client)
+    let events = SystemEventsAdapter()
+    let refresher = StatusRefresher(
+      preferences: settings, observe: { target in await client.observe(target) }, live: live,
+      applyAIDevPath: { path in await client.setManualPath(path) }, events: events)
+    self.refresher = refresher
+    let viewModel = NEOViewModel(service: refresher, screens: LiveScreens(), events: events)
+    self.viewModel = viewModel
+    let menuViewModel = MenuViewModel(
+      service: refresher, preferences: settings, dialogs: TargetDialogs(), effects: AppKitEffects())
+    let controller = NotchWindowController(viewModel: viewModel, menuViewModel: menuViewModel)
+    windowController = controller
+    // NEO appears with the *Unknown* face at once, then shows each status ai-dev reports (US3).
+    viewModel.start()
+    refresher.start()
+  }
+
+  /// Spec 002 FR-011: no child process of NEO outlives it. Synchronous, so it runs before the app
+  /// exits; each child gets SIGTERM, and `ai-dev watch` answers it by exiting.
+  func applicationWillTerminate(_ notification: Notification) {
+    refresher?.stop()
+    viewModel?.stop()
+    ChildProcessRegistry.shared.terminateAll()
+  }
+}

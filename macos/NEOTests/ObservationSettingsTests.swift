@@ -65,4 +65,26 @@ struct ObservationSettingsTests {
       #expect(defaults.object(forKey: "aidev.manualPath") == nil)
     }
   }
+
+  // MARK: Preferences behind a protocol (spec 003 FR-024, research M7)
+
+  @Test("ObservationSettings is the ObservationPreferences of the app")
+  func conformsToPreferences() {
+    withSuite { defaults, settings in
+      let preferences: any ObservationPreferences = settings
+      preferences.setProjectPath("/Users/x/My Project")
+      preferences.setFeatureID(" 004 login ")
+      preferences.setManualAIDevPath("/opt/tools/ai-dev")
+      #expect(
+        preferences.target
+          == ObservationTarget(projectPath: "/Users/x/My Project", featureID: " 004 login "))
+      #expect(preferences.manualAIDevPath == "/opt/tools/ai-dev")
+      #expect(defaults.string(forKey: "observation.projectPath") == "/Users/x/My Project")
+      #expect(defaults.string(forKey: "observation.featureID") == " 004 login ")
+      #expect(defaults.string(forKey: "aidev.manualPath") == "/opt/tools/ai-dev")
+      preferences.setManualAIDevPath(nil)
+      #expect(preferences.manualAIDevPath == nil)
+      #expect(defaults.object(forKey: "aidev.manualPath") == nil)
+    }
+  }
 }

@@ -37,6 +37,11 @@ enum ScreenReader {
   }
 }
 
+/// The displays as NEOViewModel reads them (spec 003 research M3).
+struct LiveScreens: ScreenProviding {
+  func screens() -> [ScreenDescriptor] { ScreenReader.screens() }
+}
+
 extension LayoutRect {
   init(_ rect: CGRect) {
     self.init(

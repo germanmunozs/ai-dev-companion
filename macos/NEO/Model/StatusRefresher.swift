@@ -1,68 +1,57 @@
 import AIDevClient
-import AppKit
 import NEOCore
-
-/// The live updater as the refresher sees it (spec 002 plan, principle VI): one small seam so app
-/// tests drive the refresher without processes.
-protocol LiveUpdating: Sendable {
-  var updates: AsyncStream<LiveUpdate> { get }
-  func setTarget(_ target: ObservationTarget) async
-  func aiDevChanged() async
-  func retryNow() async
-  func stop() async
-}
-
-extension LiveUpdater: LiveUpdating {}
+import Observation
 
 /// NEO's single refresh loop (spec 001 research R11, FR-015) plus the live stream (spec 002
 /// research W6). Polls run at launch, every 30 s while not live, on wake, after the project or feature
 /// changes, and on "Refresh Now". Requests during a poll set a pending flag that triggers exactly one
 /// more poll when it ends, so two never overlap. A live observation is published at once; a poll that
 /// started before it is discarded when it ends.
+///
+/// Spec 003 research M1: what it knows is one observable `snapshot`; everything else is bookkeeping.
 @MainActor
+@Observable
 final class StatusRefresher {
   typealias Observe = @Sendable (ObservationTarget) async -> ObservationResult
   /// Gives the ai-dev path chosen by hand (nil: automatic search) to the client.
   typealias ApplyAIDevPath = @Sendable (String?) async -> Void
 
-  private let settings: ObservationSettings
-  private let observe: Observe
-  private let live: (any LiveUpdating)?
-  private let applyAIDevPath: ApplyAIDevPath
-  let pollInterval: Duration
-  private var running: Task<Void, Never>?
-  private var pending = false
-  private var timer: Task<Void, Never>?
-  private var liveConsumer: Task<Void, Never>?
-  private var wakeObserver: (any NSObjectProtocol)?
+  @ObservationIgnored private let settings: any ObservationPreferences
+  @ObservationIgnored private let observe: Observe
+  @ObservationIgnored private let live: (any LiveUpdating)?
+  @ObservationIgnored private let applyAIDevPath: ApplyAIDevPath
+  @ObservationIgnored private let events: (any SystemEventSource)?
+  @ObservationIgnored let pollInterval: Duration
+  @ObservationIgnored private var running: Task<Void, Never>?
+  @ObservationIgnored private var pending = false
+  @ObservationIgnored private var timer: Task<Void, Never>?
+  @ObservationIgnored private var liveConsumer: Task<Void, Never>?
+  @ObservationIgnored private var eventsConsumer: Task<Void, Never>?
   /// Counts published live observations, so a poll knows whether one arrived while it ran.
-  private var liveObservations = 0
+  @ObservationIgnored private var liveObservations = 0
 
-  /// The last published status.
-  private(set) var status: NEOStatus = .initial
-  /// How NEO learns about changes now.
-  private(set) var mode: UpdateMode = .off
-  /// The ai-dev in use, as the live updater last reported it.
-  private(set) var inUse: AIDevInUse?
-  /// Called on the main actor with each published status.
-  var onStatus: ((NEOStatus) -> Void)?
+  /// The last published status, the update mode, the ai-dev in use and the target (research M1).
+  private(set) var snapshot: ObservationSnapshot
 
   init(
-    settings: ObservationSettings, observe: @escaping Observe, live: (any LiveUpdating)? = nil,
-    applyAIDevPath: @escaping ApplyAIDevPath = { _ in }, pollInterval: Duration = .seconds(30)
+    preferences: any ObservationPreferences, observe: @escaping Observe,
+    live: (any LiveUpdating)? = nil, applyAIDevPath: @escaping ApplyAIDevPath = { _ in },
+    events: (any SystemEventSource)? = nil, pollInterval: Duration = .seconds(30)
   ) {
-    self.settings = settings
+    self.settings = preferences
     self.observe = observe
     self.live = live
     self.applyAIDevPath = applyAIDevPath
+    self.events = events
     self.pollInterval = pollInterval
+    self.snapshot = ObservationSnapshot(target: preferences.target)
   }
 
   isolated deinit {
     stop()
   }
 
-  /// Starts the live stream, the timer and the wake observer, and polls at once.
+  /// Starts the live stream, the timer and the wake events, and polls at once.
   func start() {
     guard timer == nil else { return }
     startLive()
@@ -77,12 +66,16 @@ final class StatusRefresher {
         self?.timerTick()
       }
     }
-    wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-      forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated {
-        Log.app.info("Refreshing after wake")
-        self?.handleWake()
+    if let events {
+      let stream = events.events()
+      eventsConsumer = Task { [weak self] in
+        for await event in stream {
+          guard !Task.isCancelled else { return }
+          // Screen changes are the placement's business (NEOViewModel), not the refresher's.
+          guard case .wake = event else { continue }
+          Log.app.info("Refreshing after wake")
+          self?.handleWake()
+        }
       }
     }
     requestRefresh()
@@ -104,15 +97,13 @@ final class StatusRefresher {
     timer = nil
     liveConsumer?.cancel()
     liveConsumer = nil
-    if let wakeObserver {
-      NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
-    }
-    wakeObserver = nil
+    eventsConsumer?.cancel()
+    eventsConsumer = nil
   }
 
   /// No polls while live (spec 002 FR-007); every other mode polls at the interval.
   func timerTick() {
-    guard mode != .live else { return }
+    guard snapshot.mode != .live else { return }
     requestRefresh()
   }
 
@@ -139,6 +130,7 @@ final class StatusRefresher {
   func updateTarget(projectPath: String, featureID: String) {
     settings.setProjectPath(projectPath)
     settings.setFeatureID(featureID)
+    snapshot.target = settings.target
     if let live {
       let target = settings.target
       Task { await live.setTarget(target) }
@@ -173,13 +165,13 @@ final class StatusRefresher {
       publish(StateEngine.status(for: observation))
     case .mode(let newMode):
       Log.app.info("Update mode \(String(describing: newMode), privacy: .private)")
-      let leftLive = mode == .live && newMode != .live
-      mode = newMode
+      let leftLive = snapshot.mode == .live && newMode != .live
+      snapshot.mode = newMode
       // FR-008: the face never rests on an unconfirmed live state; one read at once (single-flight),
       // then the timer polls every 30 s.
       if leftLive { requestRefresh() }
     case .inUse(let newInUse):
-      inUse = newInUse
+      snapshot.inUse = newInUse
     }
   }
 
@@ -208,7 +200,7 @@ final class StatusRefresher {
   /// (`..`), so an id ai-dev rejects is not restarted every 30 s (owner's decision of 2026-12-07).
   private func retryLiveIfReportReturned(_ observation: ObservationResult) {
     guard let live, case .queried(_, .report) = observation else { return }
-    switch mode {
+    switch snapshot.mode {
     case .off, .notRetried(.projectGone):
       Log.app.info("A poll returned a report; retrying live updates")
       Task { await live.retryNow() }
@@ -227,7 +219,7 @@ final class StatusRefresher {
     case .aiDevNotFound, .manualAIDevUnusable, .versionUnreadable, .versionTooOld: break
     default: return
     }
-    switch mode {
+    switch snapshot.mode {
     case .live, .starting, .restarting:
       Log.app.info("A poll found the ai-dev unusable; restarting live updates")
       Task { await live.aiDevChanged() }
@@ -240,7 +232,10 @@ final class StatusRefresher {
     Log.app.info(
       "Status \(String(describing: newStatus.state), privacy: .public) for \(newStatus.featureID ?? "-", privacy: .private), reason \(newStatus.reason.map { String(describing: $0) } ?? "-", privacy: .private)"
     )
-    status = newStatus
-    onStatus?(newStatus)
+    // One assignment, so each publish is one change, an equal status included (research M14).
+    var next = snapshot
+    next.status = newStatus
+    next.publishCount += 1
+    snapshot = next
   }
 }

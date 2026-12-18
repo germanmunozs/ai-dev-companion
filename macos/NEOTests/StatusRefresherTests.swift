@@ -43,13 +43,9 @@ struct StatusRefresherTests {
     func setResult(_ observation: ObservationResult) { result = observation }
   }
 
-  private func makeSettings() -> (ObservationSettings, String) {
-    let name = "io.github.germanmunozs.neo.tests.\(UUID().uuidString)"
-    return (ObservationSettings(defaults: UserDefaults(suiteName: name)!), name)
-  }
-
-  private func cleanUp(_ name: String) {
-    UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
+  /// In-memory preferences (spec 003 research M7).
+  private func makeSettings() -> FakePreferences {
+    FakePreferences()
   }
 
   /// Waits until the observer has `count` calls suspended.
@@ -85,10 +81,9 @@ struct StatusRefresherTests {
 
   @Test("requests during a refresh produce exactly one more, never two at once")
   func coalesced() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
-    let refresher = StatusRefresher(settings: settings) { await observer.observe($0) }
+    let refresher = StatusRefresher(preferences: settings) { await observer.observe($0) }
 
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
@@ -106,16 +101,14 @@ struct StatusRefresherTests {
 
   @Test("each refresh reads the target when it starts and publishes the engine's status")
   func readsTargetAtStart() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(
       .queried(
         featureID: "f",
         .report(WorkflowStateReport(featureID: "f", outcome: .stateReported(.implemented)))))
-    let refresher = StatusRefresher(settings: settings) { await observer.observe($0) }
-    var published: [NEOStatus] = []
-    refresher.onStatus = { published.append($0) }
+    let refresher = StatusRefresher(preferences: settings) { await observer.observe($0) }
+    let recorder = SnapshotRecorder(refresher)
 
     settings.setProjectPath("/one")
     settings.setFeatureID("f")
@@ -134,16 +127,15 @@ struct StatusRefresherTests {
         ObservationTarget(projectPath: "/two", featureID: "f"),
       ])
     let expected = NEOStatus(state: .awaitingReview, featureID: "f", workflowState: "implemented")
-    #expect(published == [expected, expected])
-    #expect(refresher.status == expected)
+    #expect(await eventually { recorder.published == [expected, expected] })
+    #expect(refresher.snapshot.status == expected)
   }
 
   @Test("updateTarget writes both values exactly and requests exactly one refresh")
   func updateTarget() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
-    let refresher = StatusRefresher(settings: settings) { await observer.observe($0) }
+    let refresher = StatusRefresher(preferences: settings) { await observer.observe($0) }
 
     refresher.updateTarget(projectPath: "/p q", featureID: " id\n")
     #expect(settings.target == ObservationTarget(projectPath: "/p q", featureID: " id\n"))
@@ -155,13 +147,12 @@ struct StatusRefresherTests {
 
   @Test("nothing runs when no request is made")
   func nothingWithoutRequest() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
-    let refresher = StatusRefresher(settings: settings) { await observer.observe($0) }
+    let refresher = StatusRefresher(preferences: settings) { await observer.observe($0) }
     try? await Task.sleep(for: .milliseconds(50))
     #expect(await observer.targets.isEmpty)
-    #expect(refresher.status == .initial)
+    #expect(refresher.snapshot.status == .initial)
   }
 
   // MARK: Live rules (spec 002, research W6)
@@ -211,40 +202,37 @@ struct StatusRefresherTests {
   }
 
   private func makeRefresher(
-    _ settings: ObservationSettings, _ observer: GatedObserver, _ live: FakeLive,
+    _ settings: FakePreferences, _ observer: GatedObserver, _ live: FakeLive,
     pollInterval: Duration = .seconds(30)
   ) -> StatusRefresher {
     StatusRefresher(
-      settings: settings, observe: { await observer.observe($0) }, live: live,
+      preferences: settings, observe: { await observer.observe($0) }, live: live,
       pollInterval: pollInterval)
   }
 
   @Test("a live observation is published at once, with the mode and the ai-dev in use")
   func livePublished() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
-    var published: [NEOStatus] = []
-    refresher.onStatus = { published.append($0) }
+    let recorder = SnapshotRecorder(refresher)
     refresher.startLive()
     let inUse = AIDevInUse(path: "/bin/ai-dev", version: "v0.5.2", source: .automatic, usable: true)
     live.send(.inUse(inUse))
     live.send(.mode(.live))
     live.send(.observation(Self.liveReport))
-    #expect(await eventually { refresher.status == Self.liveStatus })
-    #expect(published == [Self.liveStatus])
-    #expect(refresher.mode == .live)
-    #expect(refresher.inUse == inUse)
+    #expect(await eventually { refresher.snapshot.status == Self.liveStatus })
+    #expect(await eventually { recorder.published == [Self.liveStatus] })
+    #expect(refresher.snapshot.mode == .live)
+    #expect(refresher.snapshot.inUse == inUse)
     #expect(await observer.targets.isEmpty)
     refresher.stop()
   }
 
   @Test("while live, timer ticks run no observe; otherwise they do")
   func noPollWhileLive() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live, pollInterval: .milliseconds(50))
@@ -258,7 +246,7 @@ struct StatusRefresherTests {
     // Go live before releasing that poll. A tick that lands while it is suspended queues one more poll
     // (coalescing), so release every poll until the refresher is idle; once live, ticks queue none.
     live.send(.mode(.live))
-    #expect(await eventually { refresher.mode == .live })
+    #expect(await eventually { refresher.snapshot.mode == .live })
     await releaseUntilIdle(observer, refresher)
     let before = await observer.targets.count
     try? await Task.sleep(for: .milliseconds(400))
@@ -269,14 +257,13 @@ struct StatusRefresherTests {
 
   @Test("Refresh Now, a target change and a wake each run exactly one observe, never two at once")
   func oneObserveEach() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(.live))
-    #expect(await eventually { refresher.mode == .live })
+    #expect(await eventually { refresher.snapshot.mode == .live })
 
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
@@ -301,8 +288,7 @@ struct StatusRefresherTests {
 
   @Test("a poll that started before the latest live observation is discarded")
   func stalePollDiscarded() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(
       .queried(
@@ -310,32 +296,31 @@ struct StatusRefresherTests {
         .report(WorkflowStateReport(featureID: "f", outcome: .stateReported(.draft)))))
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
-    var published: [NEOStatus] = []
-    refresher.onStatus = { published.append($0) }
+    let recorder = SnapshotRecorder(refresher)
     refresher.startLive()
 
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     live.send(.observation(Self.liveReport))
-    #expect(await eventually { refresher.status == Self.liveStatus })
+    #expect(await eventually { refresher.snapshot.status == Self.liveStatus })
     await observer.releaseOne()
     await refresher.waitUntilIdle()
-    #expect(refresher.status == Self.liveStatus)
-    #expect(published == [Self.liveStatus])
+    #expect(refresher.snapshot.status == Self.liveStatus)
+    #expect(await eventually { recorder.published == [Self.liveStatus] })
 
     // A poll that starts after the live observation is published normally.
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
     await refresher.waitUntilIdle()
-    #expect(refresher.status == NEOStatus(state: .idle, featureID: "f", workflowState: "draft"))
+    #expect(
+      refresher.snapshot.status == NEOStatus(state: .idle, featureID: "f", workflowState: "draft"))
     refresher.stop()
   }
 
   @Test("a target change calls setTarget with the new target")
   func targetChangeSetsLive() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
@@ -352,19 +337,51 @@ struct StatusRefresherTests {
 
   @Test("a wake calls retryNow and polls once")
   func wake() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    // Spec 003 research M4: the wake arrives as a `.wake` event from the system event source.
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
-    let refresher = makeRefresher(settings, observer, live)
-    refresher.handleWake()
+    let events = FakeSystemEvents()
+    let refresher = StatusRefresher(
+      preferences: settings, observe: { await observer.observe($0) }, live: live, events: events)
+    refresher.start()
+    // The poll at start.
+    await waitForWaiting(observer, 1)
+    await observer.releaseOne()
+    await refresher.waitUntilIdle()
+    #expect(events.streamCount == 1)
+    let before = await observer.targets.count
+    #expect(!live.calls.contains("retryNow"))
+
+    events.send(.screensChanged)
+    events.send(.wake)
     #expect(await eventually { live.calls.contains("retryNow") })
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
     await refresher.waitUntilIdle()
-    #expect(await observer.targets.count == 1)
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(await observer.targets.count == before + 1)
     #expect(live.calls.filter { $0 == "retryNow" }.count == 1)
     refresher.stop()
+  }
+
+  @Test("the snapshot carries the target, updated by updateTarget")
+  func snapshotTarget() async {
+    let settings = FakePreferences(projectPath: "/one", featureID: "f")
+    let observer = GatedObserver()
+    let refresher = StatusRefresher(preferences: settings) { await observer.observe($0) }
+    #expect(refresher.snapshot.target == ObservationTarget(projectPath: "/one", featureID: "f"))
+    #expect(refresher.snapshot.status == .initial)
+    #expect(refresher.snapshot.mode == .off)
+    #expect(refresher.snapshot.inUse == nil)
+    #expect(refresher.snapshot.publishCount == 0)
+
+    refresher.updateTarget(projectPath: "/two", featureID: " g\n")
+    #expect(refresher.snapshot.target == ObservationTarget(projectPath: "/two", featureID: " g\n"))
+    await waitForWaiting(observer, 1)
+    await observer.releaseOne()
+    await refresher.waitUntilIdle()
+    #expect(refresher.snapshot.publishCount == 1)
   }
 
   // MARK: Polling rules (US2, research W6, FR-008–FR-010)
@@ -376,8 +393,7 @@ struct StatusRefresherTests {
       .notRetried(.projectGone), .off,
     ])
   func ticksOutsideLive(mode: UpdateMode) async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live, pollInterval: .milliseconds(50))
@@ -385,7 +401,7 @@ struct StatusRefresherTests {
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
     live.send(.mode(mode))
-    #expect(await eventually { refresher.mode == mode })
+    #expect(await eventually { refresher.snapshot.mode == mode })
     // Two more ticks poll.
     for _ in 0..<2 {
       await waitForWaiting(observer, 1)
@@ -399,8 +415,7 @@ struct StatusRefresherTests {
 
   @Test("switching back to live stops the ticks")
   func liveStopsTicks() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live, pollInterval: .milliseconds(50))
@@ -409,7 +424,7 @@ struct StatusRefresherTests {
     await observer.releaseOne()
     await waitForWaiting(observer, 1)
     live.send(.mode(.live))
-    #expect(await eventually { refresher.mode == .live })
+    #expect(await eventually { refresher.snapshot.mode == .live })
     await releaseUntilIdle(observer, refresher)
     let before = await observer.targets.count
     try? await Task.sleep(for: .milliseconds(400))
@@ -419,28 +434,26 @@ struct StatusRefresherTests {
 
   @Test("a live failure alone does not change the published status")
   func failureKeepsStatus() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
-    var published: [NEOStatus] = []
-    refresher.onStatus = { published.append($0) }
+    let recorder = SnapshotRecorder(refresher)
     refresher.startLive()
     live.send(.mode(.live))
     live.send(.observation(Self.liveReport))
-    #expect(await eventually { refresher.status == Self.liveStatus })
+    #expect(await eventually { refresher.snapshot.status == Self.liveStatus })
     live.send(.mode(.restarting(attempt: 1)))
-    #expect(await eventually { refresher.mode == .restarting(attempt: 1) })
+    #expect(await eventually { refresher.snapshot.mode == .restarting(attempt: 1) })
     // The read that leaving live starts is still running: the status is unchanged.
     await waitForWaiting(observer, 1)
-    #expect(refresher.status == Self.liveStatus)
-    #expect(published == [Self.liveStatus])
+    #expect(refresher.snapshot.status == Self.liveStatus)
+    #expect(await eventually { recorder.published == [Self.liveStatus] })
     // Unknown comes only from the poll's result.
     await observer.setResult(.aiDevNotFound)
     await observer.releaseOne()
     await refresher.waitUntilIdle()
-    #expect(refresher.status.state == .unknown)
+    #expect(refresher.snapshot.status.state == .unknown)
     refresher.stop()
   }
 
@@ -451,14 +464,13 @@ struct StatusRefresherTests {
       .notRetried(.rejected), .off, .unsupported, .starting,
     ])
   func leavingLiveReadsOnce(mode: UpdateMode) async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(.live))
-    #expect(await eventually { refresher.mode == .live })
+    #expect(await eventually { refresher.snapshot.mode == .live })
     try? await Task.sleep(for: .milliseconds(50))
     #expect(await observer.targets.isEmpty)
     live.send(.mode(mode))
@@ -472,18 +484,17 @@ struct StatusRefresherTests {
 
   @Test("leaving live while a poll runs adds one more poll, never two at once")
   func leavingLiveDuringPoll() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(.live))
-    #expect(await eventually { refresher.mode == .live })
+    #expect(await eventually { refresher.snapshot.mode == .live })
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     live.send(.mode(.restarting(attempt: 1)))
-    #expect(await eventually { refresher.mode == .restarting(attempt: 1) })
+    #expect(await eventually { refresher.snapshot.mode == .restarting(attempt: 1) })
     await observer.releaseOne()
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
@@ -497,15 +508,14 @@ struct StatusRefresherTests {
     "in off and notRetried(projectGone), a poll with a valid report calls retryNow once",
     arguments: [UpdateMode.off, .notRetried(.projectGone)])
   func reportRetries(mode: UpdateMode) async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(Self.liveReport)
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(mode))
-    #expect(await eventually { refresher.mode == mode })
+    #expect(await eventually { refresher.snapshot.mode == mode })
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
@@ -525,15 +535,14 @@ struct StatusRefresherTests {
       .versionUnreadable, .nothingChosen,
     ])
   func failureDoesNotRetry(result: ObservationResult) async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(result)
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(.notRetried(.rejected)))
-    #expect(await eventually { refresher.mode == .notRetried(.rejected) })
+    #expect(await eventually { refresher.snapshot.mode == .notRetried(.rejected) })
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
@@ -545,15 +554,14 @@ struct StatusRefresherTests {
 
   @Test("in restarting, a poll with a valid report does not call retryNow")
   func reportWhileRestarting() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(Self.liveReport)
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(.restarting(attempt: 2)))
-    #expect(await eventually { refresher.mode == .restarting(attempt: 2) })
+    #expect(await eventually { refresher.snapshot.mode == .restarting(attempt: 2) })
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
@@ -567,8 +575,7 @@ struct StatusRefresherTests {
   func rejectedNotRetriedByPoll() async {
     // ai-dev v0.5.2: `workflow state -- ..` is a valid feature_unknown, `watch --feature ..` a usage
     // error (M12, owner's decision of 2026-12-07).
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(
       .queried(
@@ -577,7 +584,7 @@ struct StatusRefresherTests {
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(.notRetried(.rejected)))
-    #expect(await eventually { refresher.mode == .notRetried(.rejected) })
+    #expect(await eventually { refresher.snapshot.mode == .notRetried(.rejected) })
     for _ in 0..<3 {
       refresher.requestRefresh()
       await waitForWaiting(observer, 1)
@@ -586,7 +593,7 @@ struct StatusRefresherTests {
     }
     try? await Task.sleep(for: .milliseconds(100))
     #expect(!live.calls.contains("retryNow"))
-    #expect(refresher.status.state == .unknown)
+    #expect(refresher.snapshot.status.state == .unknown)
     refresher.stop()
   }
 
@@ -599,20 +606,20 @@ struct StatusRefresherTests {
 
   private func pollOnce(
     result: ObservationResult, mode: UpdateMode
-  ) async -> (FakeLive, StatusRefresher, String) {
-    let (settings, name) = makeSettings()
+  ) async -> (FakeLive, StatusRefresher) {
+    let settings = makeSettings()
     let observer = GatedObserver()
     await observer.setResult(result)
     let live = FakeLive()
     let refresher = makeRefresher(settings, observer, live)
     refresher.startLive()
     live.send(.mode(mode))
-    #expect(await eventually { refresher.mode == mode })
+    #expect(await eventually { refresher.snapshot.mode == mode })
     refresher.requestRefresh()
     await waitForWaiting(observer, 1)
     await observer.releaseOne()
     await refresher.waitUntilIdle()
-    return (live, refresher, name)
+    return (live, refresher)
   }
 
   @Test(
@@ -620,8 +627,7 @@ struct StatusRefresherTests {
     arguments: unusableAIDev,
     [UpdateMode.live, .starting, .restarting(attempt: 2)])
   func unusableAIDevRestartsLive(result: ObservationResult, mode: UpdateMode) async {
-    let (live, refresher, name) = await pollOnce(result: result, mode: mode)
-    defer { cleanUp(name) }
+    let (live, refresher) = await pollOnce(result: result, mode: mode)
     #expect(await eventually { live.calls.contains("aiDevChanged") })
     try? await Task.sleep(for: .milliseconds(50))
     #expect(live.calls.filter { $0 == "aiDevChanged" }.count == 1)
@@ -649,8 +655,7 @@ struct StatusRefresherTests {
       ),
     ])
   func otherPollsDoNotRestart(result: ObservationResult, mode: UpdateMode) async {
-    let (live, refresher, name) = await pollOnce(result: result, mode: mode)
-    defer { cleanUp(name) }
+    let (live, refresher) = await pollOnce(result: result, mode: mode)
     try? await Task.sleep(for: .milliseconds(100))
     #expect(!live.calls.contains("aiDevChanged"))
     refresher.stop()
@@ -664,19 +669,18 @@ struct StatusRefresherTests {
       (ObservationResult.aiDevNotFound, UpdateMode.live),
       (Self.liveReport, UpdateMode.notRetried(.projectGone)),
     ] {
-      let (settings, name) = makeSettings()
-      defer { cleanUp(name) }
+      let settings = makeSettings()
       let observer = GatedObserver()
       await observer.setResult(result)
       let live = FakeLive()
       let refresher = makeRefresher(settings, observer, live)
       refresher.startLive()
       live.send(.mode(mode))
-      #expect(await eventually { refresher.mode == mode })
+      #expect(await eventually { refresher.snapshot.mode == mode })
       refresher.requestRefresh()
       await waitForWaiting(observer, 1)
       live.send(.observation(Self.liveReport))
-      #expect(await eventually { refresher.status == Self.liveStatus })
+      #expect(await eventually { refresher.snapshot.status == Self.liveStatus })
       await observer.releaseOne()
       await refresher.waitUntilIdle()
       try? await Task.sleep(for: .milliseconds(100))
@@ -690,12 +694,11 @@ struct StatusRefresherTests {
 
   @Test("a new ai-dev path is saved, applied, then live updates restart, then one poll")
   func manualPathChanged() async {
-    let (settings, name) = makeSettings()
-    defer { cleanUp(name) }
+    let settings = makeSettings()
     let observer = GatedObserver()
     let live = FakeLive()
     let refresher = StatusRefresher(
-      settings: settings, observe: { await observer.observe($0) }, live: live,
+      preferences: settings, observe: { await observer.observe($0) }, live: live,
       applyAIDevPath: { live.note("apply \($0 ?? "automatic")") })
     refresher.updateAIDevPath("/opt/tools/ai-dev")
     #expect(settings.manualAIDevPath == "/opt/tools/ai-dev")
