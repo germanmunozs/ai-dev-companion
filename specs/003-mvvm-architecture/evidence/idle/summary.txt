@@ -1,0 +1,10 @@
+date: 2026-12-08T19:13:22Z
+machine: MacBookPro18,3, Apple M1 Pro, 16 GB
+macOS: 27.2.1 (26B131)
+NEO: pid 59851, /private/tmp/claude-501/s/717716380373/scratchpad/dd-003/Build/Products/Release/NEO.app/Contents/MacOS/NEO
+child: pid 60058, /Users/german/.local/bin/ai-dev watch --format json --feature implemented
+duration 600 s, warmup 120 s, interval 10 s
+NEO pid 59851: average CPU 0.007 %, max interval CPU 0.100 %, max footprint 15.0 MB, max RSS 60.0 MB
+ai-dev pid 60058: average CPU 0.012 %, max interval CPU 0.100 %, max footprint 10.0 MB, max RSS 17.4 MB
+NEO with its children: average CPU 0.018 %, max footprint 25.0 MB, max RSS 74.5 MB (over 603 s)
+goal CPU < 1 %: met; goal memory < 150 MB (footprint): met; (RSS): met

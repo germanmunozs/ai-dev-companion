@@ -104,14 +104,30 @@ Do not invent triggers marked *to define*: ask, and record the decision in the s
 ## 6. Architecture (macOS)
 
 ```
-macOS app target (NEO.app)          AppKit window + SwiftUI views; thin, no business logic
+macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observation service, composition root
   └── NEOKit (local Swift package)
-        ├── NEOCore      pure domain: NEOState, priority map, state engine, view models. No I/O.
+        ├── NEOCore      pure domain: NEOState, priority map, state engine, layout. No I/O.
         └── AIDevClient  binary locator, process runner (argv only), JSON decoding,
                          watch client (NDJSON, seq/resync, backoff), polling fallback
 ```
 
 - Dependencies point inward: app → `AIDevClient` → `NEOCore`. `NEOCore` imports only Foundation.
+- **MVVM in the app target** ([ADR-007](docs/architecture/adr-007-mvvm-app-architecture.md), accepted
+  2026-12-08, epic ANP-38). Rule: **View → ViewModel → Model**, nothing points outward.
+  - **Model:** `NEOCore`, `AIDevClient`, and in the app the observation service (`StatusRefresher`, no
+    presentation state; publishes a snapshot) and the preferences behind a protocol. No AppKit, no SwiftUI.
+  - **ViewModel:** `@MainActor @Observable` classes in the app target (`NEOViewModel`, `MenuViewModel`)
+    plus presentation helpers (`StatusText`). User actions are *intents* (methods). Never import AppKit or
+    SwiftUI. A state-changing action's confirmation is decided here, never in a view (§3 rule 3).
+  - **View:** SwiftUI views and the AppKit bridge (`NEOHostingView`, `NotchWindowController`,
+    `NotchPanel`, `StatusMenu`, `TargetDialogs`, `ScreenReader`). Render the ViewModel and send intents;
+    never import `AIDevClient`, never call a Model service.
+  - **Composition root:** `NEOApp`/`AppDelegate` only create and connect objects; the one declared exception
+    to the import rules.
+  - System events (wake, display changes) and AppKit-only effects (open a URL, quit, show a dialog) reach
+    the Model and ViewModels through small adapters behind protocols, created by the composition root.
+  - ViewModels are tested with Swift Testing in `NEOTests` with fake services and adapters; gate G8
+    (ANP-44) enforces the import rules.
 - **Swift 6 language mode, strict concurrency.** UI on `@MainActor`; process and watch clients are actors;
   events are delivered as `AsyncStream`. No `DispatchQueue` juggling in new code.
 - **Window:** borderless, non-activating `NSPanel` above the menu bar, `collectionBehavior` including
@@ -147,11 +163,12 @@ fixtures/ai-dev/                  real ai-dev JSON outputs + watch NDJSON, share
 fixtures/fake-ai-dev/             fake `ai-dev` executable for integration tests
 macos/
   NEO.xcodeproj                   app target, Info.plist, entitlements, assets, String Catalog
-  NEO/                            app sources (window, views, app lifecycle)
+  NEO/                            app sources: views, ViewModels, observation service, composition root (ADR-007)
   NEOKit/                         Swift package: Package.swift, Sources/{NEOCore,AIDevClient}, Tests/
   NEOTests/                       app unit-test bundle (Swift Testing, hosted by NEO.app)
 linux/                            later (Python + GTK4)
 docs/                             architecture, ADRs, measurements (English + .es.md)
+  architecture/                   ADRs from ADR-007 on (ADR-001–006 live in Confluence, space ANP)
 ```
 
 ## 8. Commands
@@ -165,11 +182,18 @@ swift format lint --strict --recursive macos/
 swift format --in-place --recursive macos/
 xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' build
 xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' test
+scripts/check-architecture.sh
+scripts/test-architecture-gate.sh
 ```
 
-- `scripts/ci-gates.sh` runs gates G1–G7 in order and stops at the first failure; CI
+- `scripts/ci-gates.sh` runs gates G1–G8 in order and stops at the first failure; CI
   (`.github/workflows/ci.yml`, runner `xcode-27`, Xcode 27.2) runs the same script on every pull request
   into `dev` or `main`.
+- G8 enforces ADR-007's dependency rule (`specs/003-mvvm-architecture/contracts/architecture.md`):
+  every app file is in `App/`, `Model/`, `ViewModels/` or `Views/`; Model and ViewModels import no
+  AppKit, SwiftUI or Cocoa; views import no `AIDevClient` and name no Model service type; NEOCore
+  imports only Foundation. `test-architecture-gate.sh` proves the checker on deliberate violations in a
+  temporary copy, then `check-architecture.sh` checks the real tree.
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
 - Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.

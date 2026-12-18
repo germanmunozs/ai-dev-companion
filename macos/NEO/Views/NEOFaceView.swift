@@ -99,25 +99,17 @@ struct PlaceholderFace: NEOFaceRenderer {
   }
 }
 
-/// What the window shows: the placement's black shape and the face of the current status.
-@MainActor
-@Observable
-final class NotchViewModel {
-  var placement: Placement?
-  var status: NEOStatus = .initial
-}
-
 /// The black shape (square top, rounded bottom corners) with the face drawn inside `faceRect`. Black in
 /// light and dark appearance; no animation.
 struct NEOFaceView: View {
-  let model: NotchViewModel
+  let model: NEOViewModel
   var renderer: any NEOFaceRenderer = PlaceholderFace()
 
   var body: some View {
     if let placement = model.placement {
       let radius = placement.cornerRadius
       let faceRect = CGRect(placement.faceRect)
-      let state = model.status.state
+      let state = model.faceState
       ZStack {
         UnevenRoundedRectangle(
           topLeadingRadius: 0, bottomLeadingRadius: radius, bottomTrailingRadius: radius,

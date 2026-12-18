@@ -3,54 +3,52 @@ import NEOCore
 
 /// The dialogs of NEO's menu (research R6, FR-022, contracts/ui-surface.md *Menu*). NEO is active
 /// only while a dialog is open; the previously active app gets focus back when it closes (FR-006 as
-/// amended).
+/// amended). Each dialog only returns the choice; `MenuViewModel` decides what to do with it (spec
+/// 003 research M6).
 @MainActor
-struct TargetDialogs {
-  let settings: ObservationSettings
-  let refresher: StatusRefresher
+struct TargetDialogs: TargetDialogPresenting {
   var bundle: Bundle = .main
 
   private var text: StatusText { StatusText(bundle: bundle) }
 
-  /// "Choose Project…": the system folder picker, one directory.
-  func chooseProject() {
+  /// "Choose Project…": the system folder picker, one directory. Returns the chosen absolute path, or
+  /// nil when cancelled.
+  func chooseProject(current: String?) -> String? {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
     panel.allowsMultipleSelection = false
     panel.canCreateDirectories = false
     panel.prompt = text.localized("dialog.choose")
-    if let current = settings.target.projectPath, !current.isEmpty {
+    if let current, !current.isEmpty {
       panel.directoryURL = URL(fileURLWithPath: current, isDirectory: true)
     }
     let response = whileActive { panel.runModal() }
-    guard response == .OK, let url = panel.url else { return }
-    refresher.updateTarget(
-      projectPath: url.path, featureID: settings.target.featureID ?? "")
+    guard response == .OK, let url = panel.url else { return nil }
+    return url.path
   }
 
-  /// "Feature…": a text field prefilled with the current id. OK saves the text exactly as typed;
-  /// Cancel keeps the current id.
-  func chooseFeature() {
+  /// "Feature…": a text field prefilled with the current id. OK returns the text exactly as typed;
+  /// Cancel returns nil, which keeps the current id.
+  func chooseFeature(current: String) -> String? {
     let alert = NSAlert()
     alert.messageText = text.localized("dialog.feature.title")
     alert.informativeText = text.localized("dialog.feature.message")
     alert.addButton(withTitle: text.localized("dialog.ok"))
     alert.addButton(withTitle: text.localized("dialog.cancel"))
-    let field = NSTextField(string: settings.target.featureID ?? "")
+    let field = NSTextField(string: current)
     field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
     field.setAccessibilityLabel(text.localized("dialog.feature.title"))
     alert.accessoryView = field
     alert.window.initialFirstResponder = field
     let response = whileActive { alert.runModal() }
-    guard response == .alertFirstButtonReturn else { return }
-    refresher.updateTarget(
-      projectPath: settings.target.projectPath ?? "", featureID: field.stringValue)
+    guard response == .alertFirstButtonReturn else { return nil }
+    return field.stringValue
   }
 
   /// "Set ai-dev Path…": the system file picker, one file, aliases resolved (spec 002 research W8).
   /// Returns the chosen absolute path, or nil when cancelled.
-  func chooseAIDev() -> String? {
+  func chooseAIDev(current: String?) -> String? {
     let panel = NSOpenPanel()
     panel.title = text.localized("dialog.chooseAIDev.title")
     panel.prompt = text.localized("dialog.use")
@@ -59,7 +57,7 @@ struct TargetDialogs {
     panel.allowsMultipleSelection = false
     panel.canCreateDirectories = false
     panel.resolvesAliases = true
-    if let current = settings.manualAIDevPath {
+    if let current {
       panel.directoryURL = URL(fileURLWithPath: current).deletingLastPathComponent()
     }
     let response = whileActive { panel.runModal() }
