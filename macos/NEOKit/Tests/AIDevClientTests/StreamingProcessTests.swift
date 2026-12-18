@@ -236,6 +236,50 @@ struct StreamingProcessTests {
     #expect(times.last! - times.first! >= .milliseconds(1000))
   }
 
+  @Test("stop() before start() makes start return nil and spawn no child (G9 finding 1 race)")
+  func stopBeforeStart() async throws {
+    let setup = try Setup()
+    defer { setup.cleanUp() }
+    let source = TestSupport.syntheticWatchCases.appending(path: "approval-without-gate")
+    try TestSupport.stageWatchCase(source, as: "implemented", in: setup.cases)
+    let process = StreamingProcess(registry: setup.registry)
+    await process.stop()
+    #expect(
+      await process.start(
+        executable: TestSupport.fake, arguments: Self.liveArguments,
+        currentDirectory: setup.workingDirectory, environment: setup.environment(hold: true))
+        == nil)
+    #expect(await process.processIdentifier == nil)
+    #expect(setup.registry.identifiers.isEmpty)
+    #expect(TestSupport.runs(in: setup.log).isEmpty)
+  }
+
+  @Test("a process that was stopped never starts again")
+  func noStartAfterStop() async throws {
+    let setup = try Setup()
+    defer { setup.cleanUp() }
+    let source = TestSupport.syntheticWatchCases.appending(path: "approval-without-gate")
+    try TestSupport.stageWatchCase(source, as: "implemented", in: setup.cases)
+    let process = StreamingProcess(registry: setup.registry)
+    let stream = try #require(
+      await process.start(
+        executable: TestSupport.fake, arguments: Self.liveArguments,
+        currentDirectory: setup.workingDirectory, environment: setup.environment(hold: true)))
+    let pid = try #require(await process.processIdentifier)
+    await process.stop()
+    // Exit 0 or 128 + SIGTERM, depending on whether the fake had set its trap yet.
+    let last = await collect(stream).last
+    #expect(last == .exited(0) || last == .exited(128 + SIGTERM))
+    #expect(
+      await process.start(
+        executable: TestSupport.fake, arguments: Self.liveArguments,
+        currentDirectory: setup.workingDirectory, environment: setup.environment(hold: true))
+        == nil)
+    // Still the first child: the refused start launched none.
+    #expect(await process.processIdentifier == pid)
+    #expect(setup.registry.identifiers.isEmpty)
+  }
+
   @Test("a path that cannot run makes start return nil")
   func launchFailure() async throws {
     let setup = try Setup()
