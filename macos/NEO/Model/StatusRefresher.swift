@@ -9,12 +9,21 @@ import Observation
 /// started before it is discarded when it ends.
 ///
 /// Spec 003 research M1: what it knows is one observable `snapshot`; everything else is bookkeeping.
+///
+/// Spec 004 research E7 and E8: it owns time for the engine. It records the instant of a recorded
+/// approval of the current target, passes the clock to every engine run, and keeps one wake at a time
+/// for the end of an active moment (`changesAt`), which re-runs the engine on the last observation.
 @MainActor
 @Observable
 final class StatusRefresher {
   typealias Observe = @Sendable (ObservationTarget) async -> ObservationResult
   /// Gives the ai-dev path chosen by hand (nil: automatic search) to the client.
   typealias ApplyAIDevPath = @Sendable (String?) async -> Void
+  /// The current instant; `ContinuousClock.now` in production.
+  typealias Now = @MainActor () -> ContinuousClock.Instant
+  /// Sleeps until an instant, throwing when cancelled; `Task.sleep(until:clock: .continuous)` in
+  /// production.
+  typealias Sleep = @Sendable (ContinuousClock.Instant) async throws -> Void
 
   @ObservationIgnored private let settings: any ObservationPreferences
   @ObservationIgnored private let observe: Observe
@@ -29,6 +38,14 @@ final class StatusRefresher {
   @ObservationIgnored private var eventsConsumer: Task<Void, Never>?
   /// Counts published live observations, so a poll knows whether one arrived while it ran.
   @ObservationIgnored private var liveObservations = 0
+  @ObservationIgnored private let now: Now
+  @ObservationIgnored private let sleep: Sleep
+  /// The last published observation, re-run by the moment wake.
+  @ObservationIgnored private var lastObservation: ObservationResult?
+  /// The last recorded approval of the current target; cleared when the target changes.
+  @ObservationIgnored private var approvedAt: ContinuousClock.Instant?
+  /// The single wake for the end of an active moment (FR-011).
+  @ObservationIgnored private var momentWake: Task<Void, Never>?
 
   /// The last published status, the update mode, the ai-dev in use and the target (research M1).
   private(set) var snapshot: ObservationSnapshot
@@ -36,8 +53,12 @@ final class StatusRefresher {
   init(
     preferences: any ObservationPreferences, observe: @escaping Observe,
     live: (any LiveUpdating)? = nil, applyAIDevPath: @escaping ApplyAIDevPath = { _ in },
-    events: (any SystemEventSource)? = nil, pollInterval: Duration = .seconds(30)
+    events: (any SystemEventSource)? = nil, pollInterval: Duration = .seconds(30),
+    now: @escaping Now = { .now },
+    sleep: @escaping Sleep = { try await Task.sleep(until: $0, clock: .continuous) }
   ) {
+    self.now = now
+    self.sleep = sleep
     self.settings = preferences
     self.observe = observe
     self.live = live
@@ -99,6 +120,8 @@ final class StatusRefresher {
     liveConsumer = nil
     eventsConsumer?.cancel()
     eventsConsumer = nil
+    momentWake?.cancel()
+    momentWake = nil
   }
 
   /// No polls while live (spec 002 FR-007); every other mode polls at the interval.
@@ -131,6 +154,8 @@ final class StatusRefresher {
     settings.setProjectPath(projectPath)
     settings.setFeatureID(featureID)
     snapshot.target = settings.target
+    // An approval belongs to the target it was recorded for (spec 004 data-model.md).
+    approvedAt = nil
     if let live {
       let target = settings.target
       Task { await live.setTarget(target) }
@@ -162,7 +187,16 @@ final class StatusRefresher {
     switch update {
     case .observation(let observation):
       liveObservations += 1
-      publish(StateEngine.status(for: observation))
+      evaluate(observation)
+    case .recordedApproval(let target):
+      // Only the current target's, project and feature: one yielded by the old process before a
+      // target change can arrive after it (code review). The observation that follows publishes it
+      // (research E8).
+      guard target == settings.target else {
+        Log.app.info("Recorded approval of another feature ignored")
+        return
+      }
+      approvedAt = now()
     case .mode(let newMode):
       Log.app.info("Update mode \(String(describing: newMode), privacy: .private)")
       let leftLive = snapshot.mode == .live && newMode != .live
@@ -182,7 +216,7 @@ final class StatusRefresher {
       let liveCount = liveObservations
       let observation = await observe(settings.target)
       if liveObservations == liveCount {
-        publish(StateEngine.status(for: observation))
+        evaluate(observation)
         // Only a published poll acts on live updates: a discarded one is older than the live state
         // (code review G9).
         retryLiveIfReportReturned(observation)
@@ -199,7 +233,9 @@ final class StatusRefresher {
   /// and nor does any poll after a usage error: `workflow state` can accept an id `watch` rejects
   /// (`..`), so an id ai-dev rejects is not restarted every 30 s (owner's decision of 2026-12-07).
   private func retryLiveIfReportReturned(_ observation: ObservationResult) {
-    guard let live, case .queried(_, .report) = observation else { return }
+    guard let live, case .queried(_, let reads) = observation, case .report = reads.state else {
+      return
+    }
     switch snapshot.mode {
     case .off, .notRetried(.projectGone):
       Log.app.info("A poll returned a report; retrying live updates")
@@ -226,6 +262,45 @@ final class StatusRefresher {
     default:
       break
     }
+  }
+
+  /// Runs the engine on `observation` with the clock and the approval instant, publishes the status
+  /// and reschedules the moment wake.
+  private func evaluate(_ observation: ObservationResult) {
+    lastObservation = observation
+    let status = StateEngine.status(for: engineInputs(for: observation))
+    publish(status)
+    scheduleMomentWake(at: status.changesAt)
+  }
+
+  /// The engine's inputs for `observation`. `agentRun` is always `.none`: the app launches no agent
+  /// until ANP-24 (spec 004 FR-008). Internal for tests.
+  func engineInputs(for observation: ObservationResult) -> EngineInputs {
+    EngineInputs(observation: observation, approvedAt: approvedAt, agentRun: .none, now: now())
+  }
+
+  /// One wake at a time: cancels the previous one, and sleeps until `instant` if there is one.
+  private func scheduleMomentWake(at instant: ContinuousClock.Instant?) {
+    momentWake?.cancel()
+    momentWake = nil
+    guard let instant else { return }
+    let sleep = self.sleep
+    momentWake = Task { [weak self] in
+      do {
+        try await sleep(instant)
+      } catch {
+        return
+      }
+      guard !Task.isCancelled else { return }
+      self?.momentEnded()
+    }
+  }
+
+  private func momentEnded() {
+    momentWake = nil
+    guard let lastObservation else { return }
+    Log.app.info("A moment ended; re-running the engine")
+    evaluate(lastObservation)
   }
 
   private func publish(_ newStatus: NEOStatus) {

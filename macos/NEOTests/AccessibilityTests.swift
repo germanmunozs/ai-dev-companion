@@ -66,4 +66,61 @@ struct AccessibilityTests {
     try? await Task.sleep(for: .milliseconds(50))
     #expect(posts == 4)
   }
+
+  @Test("VoiceOver reads Sugerente with its activity, in English and Spanish (spec 004)")
+  func suggestingValue() {
+    let status = NEOStatus(
+      state: .suggesting, featureID: "f", workflowState: "planned",
+      detail: .suggesting(activity: "tasks"))
+    for (bundle, expected) in [
+      (TestBundles.english, "f — next step: tasks"),
+      (TestBundles.spanish, "f — siguiente paso: tasks"),
+    ] {
+      let service = FakeObservationService()
+      let view = makeView(bundle: bundle, service: service)
+      service.publish(status)
+      #expect(view.accessibilityValue() as? String == expected)
+      #expect(view.accessibilityLabel() == "NEO")
+    }
+  }
+
+  @Test("VoiceOver reads Indispuesta with the check and the two new reasons (spec 004)")
+  func unwellValue() {
+    let unwell = NEOStatus(
+      state: .unwell, featureID: "f", workflowState: "approved", detail: .unwell(checkName: "Git"))
+    let cases: [(Bundle, NEOStatus, String)] = [
+      (TestBundles.english, unwell, "f — environment check failing: Git"),
+      (TestBundles.spanish, unwell, "f — falla una comprobación del entorno: Git"),
+      (
+        TestBundles.english,
+        NEOStatus(state: .unknown, featureID: "f", reason: .environmentUnreadable),
+        "Could not read the environment check from ai-dev"
+      ),
+      (
+        TestBundles.spanish,
+        NEOStatus(state: .unknown, featureID: "f", reason: .nextStepUnreadable),
+        "No se pudo leer el siguiente paso de ai-dev"
+      ),
+    ]
+    for (bundle, status, expected) in cases {
+      let service = FakeObservationService()
+      let view = makeView(bundle: bundle, service: service)
+      service.publish(status)
+      #expect(view.accessibilityValue() as? String == expected)
+    }
+  }
+
+  @Test("VoiceOver reads Celebración, in English and Spanish (spec 004)")
+  func celebratingValue() {
+    let status = NEOStatus(state: .celebrating, featureID: "f", workflowState: "approved")
+    for (bundle, expected) in [
+      (TestBundles.english, "f — approved by a person"),
+      (TestBundles.spanish, "f — aprobada por una persona"),
+    ] {
+      let service = FakeObservationService()
+      let view = makeView(bundle: bundle, service: service)
+      service.publish(status)
+      #expect(view.accessibilityValue() as? String == expected)
+    }
+  }
 }

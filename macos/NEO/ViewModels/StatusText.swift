@@ -20,6 +20,24 @@ struct StatusText {
     switch status.state {
     case .awaitingReview:
       return format("status.awaitingReview", id)
+    case .suggesting:
+      let activity: String
+      if case .suggesting(let value) = status.detail { activity = value } else { activity = "" }
+      return format("status.suggesting", id, PlainText.singleLine(activity))
+    case .celebrating:
+      return format("status.celebrating", id)
+    // The app cannot reach the agent states until ANP-24 (spec 004 FR-008); their texts exist so the
+    // engine's whole map has one.
+    case .worried:
+      return format("status.worried", id)
+    case .working:
+      return format("status.working", id)
+    case .satisfied:
+      return format("status.satisfied", id)
+    case .unwell:
+      let name: String
+      if case .unwell(let value) = status.detail { name = value } else { name = "" }
+      return format("status.unwell", id, PlainText.singleLine(name))
     case .idle:
       return format("status.idle", id, PlainText.singleLine(status.workflowState ?? ""))
     case .unknown:
@@ -46,6 +64,8 @@ struct StatusText {
     case .aiDevFailed(let exitCode): format("reason.aiDevFailed", String(exitCode))
     case .unreadableOutput: localized("reason.unreadableOutput")
     case .timedOut: localized("reason.timedOut")
+    case .nextStepUnreadable: localized("reason.nextStepUnreadable")
+    case .environmentUnreadable: localized("reason.environmentUnreadable")
     }
   }
 

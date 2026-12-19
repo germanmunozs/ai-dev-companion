@@ -151,3 +151,211 @@ public enum QueryResult: Sendable, Equatable {
     return .report(report)
   }
 }
+
+// MARK: - spec 004: workflow next and doctor
+
+/// Why reading one input failed (spec 004 data-model.md, *ReadResult*).
+public enum ReadFailure: Sendable, Equatable {
+  /// ai-dev exited with code 2 (usage error or internal failure).
+  case exit2
+  /// Undecodable or inconsistent output, any other exit code, or output over the size cap.
+  case unreadable
+  case timedOut
+  /// The process did not start.
+  case launchFailed
+}
+
+/// The result of reading one input: a validated report or why there is none.
+public enum ReadResult<Report: Sendable & Equatable>: Sendable, Equatable {
+  case report(Report)
+  case failed(ReadFailure)
+}
+
+/// One JSON object decoded loosely, so the presence of each key can be checked (a key the contract
+/// marks absent must be absent, never `null`).
+private func jsonObject(_ data: Data) -> [String: Any]? {
+  (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any]
+}
+
+/// `ai-dev workflow next --format json -- <id>`, or a watch `next` object (research E1).
+public struct NextStepReport: Sendable, Equatable {
+  public enum Outcome: Sendable, Equatable {
+    case stepRecommended(state: WorkflowState, activity: String)
+    case workflowTerminal(state: WorkflowState)
+    case artifactsInconsistent(state: WorkflowState, missing: [String])
+    case featureUnknown
+    case stateInvalid
+
+    /// The exit code `ai-dev workflow next` gives with this outcome.
+    public var impliedExitCode: Int32 {
+      switch self {
+      case .stepRecommended, .workflowTerminal: 0
+      case .artifactsInconsistent, .featureUnknown, .stateInvalid: 1
+      }
+    }
+  }
+
+  public var featureID: String
+  public var outcome: Outcome
+
+  public init(featureID: String, outcome: Outcome) {
+    self.featureID = featureID
+    self.outcome = outcome
+  }
+
+  private static let optionalKeys = ["current_state", "activity", "role", "missing_artifacts"]
+
+  /// The keys each outcome requires; every other key of `optionalKeys` must be absent (ai-dev
+  /// `specs/005-sdd-workflow/contracts/workflow-next.md`, JSON format).
+  private static func requiredKeys(_ outcome: String) -> Set<String>? {
+    switch outcome {
+    case "step_recommended": ["current_state", "activity", "role"]
+    case "workflow_terminal": ["current_state"]
+    case "artifacts_inconsistent": ["current_state", "missing_artifacts"]
+    case "feature_unknown", "state_invalid": []
+    default: nil
+    }
+  }
+
+  /// The report when it holds every rule of contracts/ai-dev-next-doctor-consumption.md; nil otherwise.
+  /// Keys outside the contract table are ignored.
+  public static func validated(exitCode: Int32, standardOutput: Data, requestedID: String)
+    -> NextStepReport?
+  {
+    guard let object = jsonObject(standardOutput),
+      let featureID = object["feature_id"] as? String, featureID == requestedID,
+      let outcomeToken = object["outcome"] as? String,
+      let required = requiredKeys(outcomeToken)
+    else { return nil }
+    for key in optionalKeys where (object[key] != nil) != required.contains(key) {
+      return nil
+    }
+    var state: WorkflowState?
+    if required.contains("current_state") {
+      guard let token = object["current_state"] as? String,
+        let canonical = WorkflowState(token: token)
+      else { return nil }
+      state = canonical
+    }
+    let outcome: Outcome
+    switch outcomeToken {
+    case "step_recommended":
+      guard let activity = object["activity"] as? String, object["role"] is String,
+        let state
+      else { return nil }
+      outcome = .stepRecommended(state: state, activity: activity)
+    case "workflow_terminal":
+      guard let state else { return nil }
+      outcome = .workflowTerminal(state: state)
+    case "artifacts_inconsistent":
+      guard let missing = object["missing_artifacts"] as? [String], !missing.isEmpty,
+        let state
+      else { return nil }
+      outcome = .artifactsInconsistent(state: state, missing: missing)
+    case "feature_unknown":
+      outcome = .featureUnknown
+    default:
+      outcome = .stateInvalid
+    }
+    guard outcome.impliedExitCode == exitCode else { return nil }
+    return NextStepReport(featureID: featureID, outcome: outcome)
+  }
+
+  /// A watch `next` object, which carries no exit code: validated with the exit code its outcome
+  /// implies.
+  public static func validated(nextObject: Data, requestedID: String) -> NextStepReport? {
+    guard let token = jsonObject(nextObject)?["outcome"] as? String else { return nil }
+    let exitCode: Int32
+    switch token {
+    case "step_recommended", "workflow_terminal": exitCode = 0
+    case "artifacts_inconsistent", "feature_unknown", "state_invalid": exitCode = 1
+    default: return nil
+    }
+    return validated(exitCode: exitCode, standardOutput: nextObject, requestedID: requestedID)
+  }
+
+  /// Interprets a completed `workflow next` run.
+  public static func interpret(exitCode: Int32, standardOutput: Data, requestedID: String)
+    -> ReadResult<NextStepReport>
+  {
+    if exitCode == 2 { return .failed(.exit2) }
+    guard
+      let report = validated(
+        exitCode: exitCode, standardOutput: standardOutput, requestedID: requestedID)
+    else { return .failed(.unreadable) }
+    return .report(report)
+  }
+}
+
+/// `ai-dev doctor --format json`, or a watch `environment` object (research E3).
+public struct EnvironmentReport: Sendable, Equatable {
+  public struct Check: Sendable, Equatable {
+    public var id: String
+    /// ai-dev's check name, shown verbatim.
+    public var name: String
+    public var failed: Bool
+
+    public init(id: String, name: String, failed: Bool) {
+      self.id = id
+      self.name = name
+      self.failed = failed
+    }
+  }
+
+  public var ready: Bool
+  /// In ai-dev's order.
+  public var checks: [Check]
+
+  public init(ready: Bool, checks: [Check]) {
+    self.ready = ready
+    self.checks = checks
+  }
+
+  /// The two Spec Kit integration checks: one failing is excused while the other passes (research E4).
+  private static let integrationIDs = ["claude-integration", "codex-integration"]
+
+  /// The first failing check that counts, in ai-dev's order (research E4); nil when none counts.
+  public var firstCountingFailure: Check? {
+    checks.first { check in
+      guard check.failed else { return false }
+      guard let index = Self.integrationIDs.firstIndex(of: check.id) else { return true }
+      let otherID = Self.integrationIDs[1 - index]
+      let otherPasses = checks.contains { $0.id == otherID && !$0.failed }
+      return !otherPasses
+    }
+  }
+
+  /// A watch `environment` object, or a `doctor` report without its exit code: `overall` is `ready` or
+  /// `not_ready`, `checks` is non-empty with string `id`, `name` and `status` (`pass` or `fail`), and
+  /// `ready` holds exactly when no check fails. Unknown members are ignored. Anything else is nil.
+  public static func validated(environmentObject: Data) -> EnvironmentReport? {
+    guard let object = jsonObject(environmentObject),
+      let overall = object["overall"] as? String, overall == "ready" || overall == "not_ready",
+      let items = object["checks"] as? [Any], !items.isEmpty
+    else { return nil }
+    var checks: [Check] = []
+    for item in items {
+      guard let fields = item as? [String: Any],
+        let id = fields["id"] as? String,
+        let name = fields["name"] as? String,
+        let status = fields["status"] as? String, status == "pass" || status == "fail"
+      else { return nil }
+      checks.append(Check(id: id, name: name, failed: status == "fail"))
+    }
+    let ready = overall == "ready"
+    guard ready == !checks.contains(where: \.failed) else { return nil }
+    return EnvironmentReport(ready: ready, checks: checks)
+  }
+
+  /// Interprets a completed `doctor` run: exit 0 ⇔ `ready`, exit 1 ⇔ `not_ready`, exit 2 → `.exit2`.
+  public static func interpret(exitCode: Int32, standardOutput: Data) -> ReadResult<
+    EnvironmentReport
+  > {
+    if exitCode == 2 { return .failed(.exit2) }
+    guard exitCode == 0 || exitCode == 1,
+      let report = validated(environmentObject: standardOutput),
+      report.ready == (exitCode == 0)
+    else { return .failed(.unreadable) }
+    return .report(report)
+  }
+}

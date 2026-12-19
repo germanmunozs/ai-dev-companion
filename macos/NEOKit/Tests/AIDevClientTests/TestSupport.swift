@@ -15,6 +15,13 @@ enum TestSupport {
   static let versionCase = realFixtures.appending(path: "version")
   static let synthetic = repositoryRoot.appending(path: "fixtures/fake-ai-dev/synthetic")
 
+  // MARK: workflow next and doctor (spec 004, research E10)
+
+  static let realFixturesV070 = repositoryRoot.appending(path: "fixtures/ai-dev/v0.7.0")
+  static let nextCases = realFixturesV070.appending(path: "workflow-next")
+  static let doctorCodexOnly = realFixturesV070.appending(path: "doctor/codex-integration-only")
+  static let doctorAllPass = synthetic.appending(path: "doctor/all-pass")
+
   // MARK: ai-dev watch (spec 002, contracts/fixtures-and-fake.md)
 
   static let realWatchCases = realFixtures.appending(path: "watch")
@@ -43,6 +50,8 @@ enum TestSupport {
   static func fakeEnvironment(
     versionCase: URL = versionCase,
     cases: URL = workflowCases,
+    nextCases: URL = nextCases,
+    doctorCase: URL = doctorAllPass,
     argvLog: URL? = nil,
     delay: String? = nil,
     watchHelpCase: URL? = watchHelpCase,
@@ -53,6 +62,8 @@ enum TestSupport {
     var environment = ProcessInfo.processInfo.environment
     environment["FAKE_AIDEV_CASES"] = cases.path
     environment["FAKE_AIDEV_VERSION_CASE"] = versionCase.path
+    environment["FAKE_AIDEV_NEXT_CASES"] = nextCases.path
+    environment["FAKE_AIDEV_DOCTOR_CASE"] = doctorCase.path
     if let argvLog { environment["FAKE_AIDEV_ARGV_LOG"] = argvLog.path }
     if let delay { environment["FAKE_AIDEV_DELAY"] = delay }
     if let watchHelpCase { environment["FAKE_AIDEV_WATCH_HELP_CASE"] = watchHelpCase.path }
@@ -96,6 +107,14 @@ enum TestSupport {
       try Data(contentsOf: caseDirectory.appending(path: file)).write(
         to: target.appending(path: file))
     }
+  }
+
+  /// Writes a plain case directory (`stdout`, empty `stderr`, `exit`) at `directory`.
+  static func writeCase(_ standardOutput: Data, exitCode: Int32, at directory: URL) throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try standardOutput.write(to: directory.appending(path: "stdout"))
+    try Data().write(to: directory.appending(path: "stderr"))
+    try Data("\(exitCode)\n".utf8).write(to: directory.appending(path: "exit"))
   }
 
   /// Writes a generated case to `<casesDirectory>/<featureID>/` with the given standard output.

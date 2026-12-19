@@ -69,6 +69,14 @@ struct StatusTextTests {
         "ai-dev devolvió una salida que NEO no puede leer"
       ),
       (.timedOut, "ai-dev did not respond", "ai-dev no respondió"),
+      (
+        .nextStepUnreadable, "Could not read the next step from ai-dev",
+        "No se pudo leer el siguiente paso de ai-dev"
+      ),
+      (
+        .environmentUnreadable, "Could not read the environment check from ai-dev",
+        "No se pudo leer la comprobación del entorno de ai-dev"
+      ),
     ]
     for (reason, englishText, spanishText) in cases {
       #expect(english.full(unknown(reason)) == englishText)
@@ -214,5 +222,57 @@ struct StatusTextTests {
     #expect(
       spanish.full(status)
         == "El ai-dev fijado a mano no existe o no se puede ejecutar: /Users/me/my tools/ai-dev")
+  }
+
+  // MARK: spec 004
+
+  @Test("Sugerente shows the activity verbatim, single-line, in English and Spanish")
+  func suggesting() {
+    let status = NEOStatus(
+      state: .suggesting, featureID: "004-login", workflowState: "planned",
+      detail: .suggesting(activity: "tasks"))
+    #expect(english.full(status) == "004-login — next step: tasks")
+    #expect(spanish.full(status) == "004-login — siguiente paso: tasks")
+    let multiline = NEOStatus(
+      state: .suggesting, featureID: "004-login", workflowState: "planned",
+      detail: .suggesting(activity: "write\nthe tasks"))
+    #expect(english.full(multiline) == "004-login — next step: write the tasks")
+    #expect(spanish.full(multiline) == "004-login — siguiente paso: write the tasks")
+  }
+
+  @Test("Indispuesta names the failing check verbatim, single-line, in English and Spanish")
+  func unwell() {
+    let status = NEOStatus(
+      state: .unwell, featureID: "004-login", workflowState: "approved",
+      detail: .unwell(checkName: "Git"))
+    #expect(english.full(status) == "004-login — environment check failing: Git")
+    #expect(spanish.full(status) == "004-login — falla una comprobación del entorno: Git")
+    let multiline = NEOStatus(
+      state: .unwell, featureID: "004-login", workflowState: "approved",
+      detail: .unwell(checkName: "Codex\nSpec Kit"))
+    #expect(english.full(multiline) == "004-login — environment check failing: Codex Spec Kit")
+  }
+
+  @Test("Celebración, in English and Spanish")
+  func celebrating() {
+    let status = NEOStatus(state: .celebrating, featureID: "004-login", workflowState: "approved")
+    #expect(english.full(status) == "004-login — approved by a person")
+    #expect(spanish.full(status) == "004-login — aprobada por una persona")
+  }
+
+  @Test(
+    "the agent states have texts in English and Spanish, though the app cannot reach them yet",
+    arguments: [
+      (
+        NEOState.worried, "004-login — the agent run failed",
+        "004-login — falló la ejecución del agente"
+      ),
+      (.working, "004-login — an agent is working", "004-login — un agente está trabajando"),
+      (.satisfied, "004-login — the agent finished", "004-login — el agente terminó"),
+    ])
+  func agentStates(state: NEOState, englishText: String, spanishText: String) {
+    let status = NEOStatus(state: state, featureID: "004-login", workflowState: "tasked")
+    #expect(english.full(status) == englishText)
+    #expect(spanish.full(status) == spanishText)
   }
 }

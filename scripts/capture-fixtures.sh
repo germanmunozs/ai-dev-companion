@@ -1,6 +1,7 @@
 #!/bin/sh
 # Captures real ai-dev outputs into fixtures/ai-dev/<version>/ (spec 001 research R16 and
-# contracts/fixtures-and-fake.md; spec 002 research W13 for the watch/ cases). Developer tool; NEO itself never runs it.
+# contracts/fixtures-and-fake.md; spec 002 research W13 for the watch/ cases; spec 004 research E10 for
+# the workflow-next/ and doctor/ cases). Developer tool; NEO itself never runs it.
 #
 # It builds a throw-away project in a temporary directory with one feature per
 # workflow state, advanced only with ai-dev's own `workflow approve` and
@@ -108,16 +109,26 @@ for state in draft specified planned tasked implemented approved; do
 done
 mkdir "$project/specs/abandoned"
 transition workflow abandon --format json --approver "$approver" --reason "$reason" abandoned abandoned
+# A feature whose required artifact is gone: planned, then plan.md deleted, so workflow next reports
+# artifacts_inconsistent (spec 004 research E10).
+mkdir "$project/specs/artifacts-inconsistent"
+printf '# artifacts-inconsistent\n\nFixture artifact.\n' >"$project/specs/artifacts-inconsistent/spec.md"
+approve artifacts-inconsistent specified
+printf '# artifacts-inconsistent\n\nFixture artifact.\n' >"$project/specs/artifacts-inconsistent/plan.md"
+approve artifacts-inconsistent planned
+rm "$project/specs/artifacts-inconsistent/plan.md"
 # A malformed record: the state field is not one of the seven canonical tokens.
 mkdir "$project/specs/state-invalid"
 printf '{"state": "not-a-state"}\n' >"$project/specs/state-invalid/workflow-state.json"
 
 if [ -n "$keep" ]; then
-	echo "Project kept in $project (features: draft specified planned tasked implemented approved abandoned state-invalid)"
+	echo "Project kept in $project (features: draft specified planned tasked implemented approved abandoned artifacts-inconsistent state-invalid)"
 	exit 0
 fi
 
-# Captures one case: directory, then the arguments after the executable.
+# Captures one case: directory, then the arguments after the executable. The command runs in
+# $capture_dir: the throw-away project unless a case sets it.
+capture_dir="$project"
 capture() {
 	dir="$1"
 	shift
@@ -127,10 +138,23 @@ capture() {
 		printf '%s\n' "$arg" >>"$dir/argv"
 	done
 	set +e
-	(cd "$project" && "$aidev" "$@" >"$dir/stdout" 2>"$dir/stderr")
+	(cd "$capture_dir" && "$aidev" "$@" >"$dir/stdout" 2>"$dir/stderr")
 	code=$?
 	set -e
 	printf '%s\n' "$code" >"$dir/exit"
+}
+
+# Fails unless case $1 exited with code $2 and its standard output contains the text $3, or is empty
+# when $3 is empty.
+check_case() {
+	code="$(cat "$1/exit")"
+	if [ -z "$3" ]; then
+		[ "$code" = "$2" ] && [ ! -s "$1/stdout" ] ||
+			die "case $1: got exit $code; expected $2 and no output"
+	else
+		[ "$code" = "$2" ] && grep -qF -- "$3" "$1/stdout" ||
+			die "case $1: got exit $code; expected $2 and output containing $3"
+	fi
 }
 
 version_json="$(cd "$project" && "$aidev" version --format json)" || die "ai-dev version failed"
@@ -153,6 +177,41 @@ done
 capture "$out/workflow-state/usage-whitespace-id" workflow state --format json -- " "
 # An id that looks like an option is still read as an id after `--`.
 capture "$out/workflow-state/option-like-id" workflow state --format json -- --help
+
+# --- ai-dev workflow next (spec 004, research E1 and E10) ---
+
+next_dir="$out/workflow-next"
+for case in draft specified planned tasked implemented; do
+	capture "$next_dir/$case" workflow next --format json -- "$case"
+	check_case "$next_dir/$case" 0 '"outcome":"step_recommended"'
+done
+for case in approved abandoned; do
+	capture "$next_dir/$case" workflow next --format json -- "$case"
+	check_case "$next_dir/$case" 0 '"outcome":"workflow_terminal"'
+done
+capture "$next_dir/artifacts-inconsistent" workflow next --format json -- artifacts-inconsistent
+check_case "$next_dir/artifacts-inconsistent" 1 '"outcome":"artifacts_inconsistent"'
+capture "$next_dir/feature-unknown" workflow next --format json -- feature-unknown
+check_case "$next_dir/feature-unknown" 1 '"outcome":"feature_unknown"'
+capture "$next_dir/state-invalid" workflow next --format json -- state-invalid
+check_case "$next_dir/state-invalid" 1 '"outcome":"state_invalid"'
+capture "$next_dir/usage-whitespace-id" workflow next --format json -- " "
+check_case "$next_dir/usage-whitespace-id" 2 ""
+
+# --- ai-dev doctor (spec 004, research E3 and E10) ---
+
+doctor_dir="$out/doctor"
+# The throw-away project is not a Git repository, so the repository checks fail.
+capture "$doctor_dir/not-a-repository" doctor --format json
+check_case "$doctor_dir/not-a-repository" 1 '"id":"git-repository","name":"Current Git Repository","area":"Repository","status":"fail"'
+# This repository has Claude's Spec Kit integration only, so exactly codex-integration fails. doctor
+# only reads; it changes nothing here.
+capture_dir="$repo"
+capture "$doctor_dir/codex-integration-only" doctor --format json
+capture_dir="$project"
+check_case "$doctor_dir/codex-integration-only" 1 '"id":"codex-integration","name":"Codex Spec Kit Integration","area":"Repository","status":"fail"'
+failing="$(grep -o '"status":"fail"' "$doctor_dir/codex-integration-only/stdout" | wc -l | tr -d ' ')"
+[ "$failing" = 1 ] || die "case codex-integration-only: $failing failing checks; expected exactly 1"
 
 # --- ai-dev watch (spec 002, research W13, specs/002-watch-manual-path/contracts/fixtures-and-fake.md) ---
 
@@ -268,6 +327,26 @@ Each \`watch/<case>/stdout\` holds NDJSON (\`ai-dev.watch/v1\`), one event per l
 | \`approval-live\` | \`watch --format json --feature implemented\` | live run while the script approved \`implemented\` → \`approved\`, then SIGTERM: \`snapshot\`, \`workflow_state_changed\` with \`human_gate\`, other events depending on timing, \`watch_stopped\` \`signal\`; exit 0 |
 
 \`--once\` is used only to capture; NEO never passes it.
+
+## \`workflow-next/\` (spec 004)
+
+Each case runs \`workflow next --format json -- <case>\` in the throw-away project.
+
+| Case | Content |
+|---|---|
+| \`draft\`, \`specified\`, \`planned\`, \`tasked\`, \`implemented\` | \`step_recommended\`, exit 0 |
+| \`approved\`, \`abandoned\` | \`workflow_terminal\`, exit 0 |
+| \`artifacts-inconsistent\` | a \`planned\` feature whose \`plan.md\` the script deleted: \`artifacts_inconsistent\`, exit 1 |
+| \`feature-unknown\` | \`feature_unknown\`, exit 1 |
+| \`state-invalid\` | \`state_invalid\`, exit 1 |
+| \`usage-whitespace-id\` | id \`" "\`: no output, usage on standard error, exit 2 |
+
+## \`doctor/\` (spec 004)
+
+| Case | Content |
+|---|---|
+| \`not-a-repository\` | \`doctor --format json\` in the throw-away project, which is not a Git repository: \`not_ready\`, exit 1 |
+| \`codex-integration-only\` | \`doctor --format json\` in this repository, which has Claude's Spec Kit integration only: \`not_ready\` with only \`codex-integration\` failing, exit 1 |
 EOF
 
 cat >"$out/README.es.md" <<EOF
@@ -309,6 +388,26 @@ comparan.
 | \`approval-live\` | \`watch --format json --feature implemented\` | ejecución en vivo mientras el script aprobaba \`implemented\` → \`approved\`, y luego SIGTERM: \`snapshot\`, \`workflow_state_changed\` con \`human_gate\`, otros eventos según el momento, \`watch_stopped\` \`signal\`; exit 0 |
 
 \`--once\` solo se usa para capturar; NEO nunca lo pasa.
+
+## \`workflow-next/\` (spec 004)
+
+Cada caso ejecuta \`workflow next --format json -- <caso>\` en el proyecto desechable.
+
+| Caso | Contenido |
+|---|---|
+| \`draft\`, \`specified\`, \`planned\`, \`tasked\`, \`implemented\` | \`step_recommended\`, exit 0 |
+| \`approved\`, \`abandoned\` | \`workflow_terminal\`, exit 0 |
+| \`artifacts-inconsistent\` | una feature \`planned\` cuyo \`plan.md\` borró el script: \`artifacts_inconsistent\`, exit 1 |
+| \`feature-unknown\` | \`feature_unknown\`, exit 1 |
+| \`state-invalid\` | \`state_invalid\`, exit 1 |
+| \`usage-whitespace-id\` | id \`" "\`: sin salida, uso en la salida de error, exit 2 |
+
+## \`doctor/\` (spec 004)
+
+| Caso | Contenido |
+|---|---|
+| \`not-a-repository\` | \`doctor --format json\` en el proyecto desechable, que no es un repositorio Git: \`not_ready\`, exit 1 |
+| \`codex-integration-only\` | \`doctor --format json\` en este repositorio, que solo tiene la integración de Spec Kit de Claude: \`not_ready\` y solo falla \`codex-integration\`, exit 1 |
 EOF
 
 echo "Captured ai-dev $version into $out"
