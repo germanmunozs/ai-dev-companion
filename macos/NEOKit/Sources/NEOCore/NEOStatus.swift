@@ -1,12 +1,33 @@
-/// NEO's state as the prototype knows it: a subset of the nine states of `CLAUDE.md` §5. The other six
-/// arrive with the state engine of ANP-21.
-public enum NEOState: Sendable, Equatable {
-  /// The observed feature is `implemented` and waits for a human review.
+/// NEO's nine states of `CLAUDE.md` §5, in priority order, plus Desconocida (spec 004 data-model.md,
+/// *NEOState*; contracts/state-map.md).
+public enum NEOState: Sendable, Equatable, CaseIterable {
+  /// Preocupada: an agent run failed (engine only until ANP-24).
+  case worried
+  /// Esperando revisión: the observed feature is `implemented` and waits for a human review.
   case awaitingReview
-  /// The observed feature is in any other workflow state; nothing needs attention.
+  /// Sugerente: the next step is the user's; the status carries the activity.
+  case suggesting
+  /// Trabajando: an agent run is in progress (engine only until ANP-24).
+  case working
+  /// Indispuesta: a doctor check that counts fails; the status carries its name.
+  case unwell
+  /// Satisfecha: an agent run succeeded less than 10 s ago (engine only until ANP-24).
+  case satisfied
+  /// Celebración: a human approval was recorded less than 10 s ago.
+  case celebrating
+  /// Reposo: nothing needs attention.
   case idle
-  /// The state cannot be read; the status carries an `UnknownReason`.
+  /// Desconocida: the state cannot be read; the status carries an `UnknownReason`.
   case unknown
+}
+
+/// ai-dev text that explains a state, shown verbatim through `PlainText` (spec 004 data-model.md,
+/// *StateDetail*).
+public enum StateDetail: Sendable, Equatable {
+  /// The activity `workflow next` recommends.
+  case suggesting(activity: String)
+  /// The name of the first doctor check that counts.
+  case unwell(checkName: String)
 }
 
 /// Why NEO's state is `unknown` (data-model.md, *UnknownReason*). The user-facing texts live in the app
@@ -35,6 +56,10 @@ public enum UnknownReason: Sendable, Equatable {
   case unreadableOutput
   /// ai-dev did not answer within the timeout.
   case timedOut
+  /// `workflow next`, or the watch `next`, failed: exit 2, unreadable, timed out or not started.
+  case nextStepUnreadable
+  /// `doctor`, or the watch `environment`, failed the same way.
+  case environmentUnreadable
 }
 
 /// What NEO shows: the output of the state engine.
@@ -46,17 +71,25 @@ public struct NEOStatus: Sendable, Equatable {
   public var workflowState: String?
   /// Set only when `state` is `unknown`.
   public var reason: UnknownReason?
+  /// Set for Sugerente and Indispuesta.
+  public var detail: StateDetail?
+  /// When an active moment ends, even if a higher state hides it; nil when none is active.
+  public var changesAt: ContinuousClock.Instant?
 
   public init(
     state: NEOState,
     featureID: String? = nil,
     workflowState: String? = nil,
-    reason: UnknownReason? = nil
+    reason: UnknownReason? = nil,
+    detail: StateDetail? = nil,
+    changesAt: ContinuousClock.Instant? = nil
   ) {
     self.state = state
     self.featureID = featureID
     self.workflowState = workflowState
     self.reason = reason
+    self.detail = detail
+    self.changesAt = changesAt
   }
 
   /// The status before anything has been chosen or read.

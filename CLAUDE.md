@@ -43,8 +43,10 @@ breaks one of them is wrong even if tests pass.
 4. **Finishing is not approving.** `agent_succeeded` → *Satisfied*. Only a recorded human approval →
    *Celebrating*: a `watch` `workflow_state_changed` with `to: "approved"` **and** a non-null `human_gate`
    whose `decision` is `"approval"`, or a `transition_applied` to `approved` returned by an
-   `ai-dev workflow approve` launched from NEO. A change to `approved` without `human_gate` (manual edit,
-   `git checkout`) does not celebrate.
+   `ai-dev workflow approve` launched from NEO. A change to `approved` without `human_gate` (a manual
+   edit) does not celebrate. A `git checkout` that restores a record with its approval entry does get a
+   `human_gate` from `watch`, and NEO accepts it as a recorded approval (owner's decision of 2026-12-19,
+   spec 004 *Clarifications*).
 5. **Fail closed to Unknown.** Missing binary, version below v0.4.0, unrecognized `schema_version`,
    undecodable output or exit code 2 → state **Unknown** with a clear reason. Never assume success.
    Within `ai-dev.watch/v1`, ignore unknown members and event types (the contract allows additions).
@@ -59,7 +61,8 @@ breaks one of them is wrong even if tests pass.
 
 ## 4. ai-dev integration facts
 
-- **Minimum version: v0.4.0** (first with `watch`). Current release: v0.5.2. Version comes from
+- **Minimum version: v0.4.0** (first with `watch`). Latest release: v0.8.0; v0.7.0 is installed on the
+  development Mac. Fixtures: `fixtures/ai-dev/v0.5.2/` and `fixtures/ai-dev/v0.7.0/`. Version comes from
   `ai-dev version --format json`; `ai-dev watch --help` succeeding is the documented support probe.
 - **Locating the binary:** GUI apps launched from Finder do **not** inherit the shell `PATH`. Search the
   process `PATH`, then `~/.local/bin`, then `/opt/homebrew/bin` and `/usr/local/bin`, and allow a manual path
@@ -90,16 +93,19 @@ UI names are Spanish in the tickets; code identifiers are English. Priority, hig
 |---|---|---|---|
 | 1 | `worried` | Preocupada | `agent_failed`, `execution_failed` (ANP-24) |
 | 2 | `awaitingReview` | Esperando revisión | a feature waits for human review (ANP-9, ANP-22) |
-| 3 | `suggesting` | Sugerente | *to define in the state-engine spec* |
+| 3 | `suggesting` | Sugerente | `workflow next` → `step_recommended` in `draft`…`tasked` (spec 004) |
 | 4 | `working` | Trabajando | an `agent run` launched from NEO is running (ANP-24) |
-| 5 | `unwell` | Indispuesta | *to define in the state-engine spec* |
+| 5 | `unwell` | Indispuesta | a counting `doctor` check fails, or `environment_changed` (spec 004) |
 | 6 | `satisfied` | Satisfecha | `agent_succeeded` (ANP-24) |
 | 7 | `celebrating` | Celebración | recorded human approval, see rule 3.4 (ANP-21) |
 | 8 | `idle` | Reposo | nothing needs attention |
 | — | `unknown` | Desconocida | state cannot be read, see rule 3.5 |
 
 The engine is a **pure function** (`inputs → NEOState + reason`) tested against the shared fixtures.
-Do not invent triggers marked *to define*: ask, and record the decision in the spec.
+Triggers are decided in `specs/004-state-engine/spec.md` (*Clarifications*, owner's decisions of
+2026-12-18). `claude-integration` or `codex-integration` failing alone does not count while the other
+passes. Preocupada, Trabajando and Satisfecha are decided by the engine only; the app gives no agent-run
+input until ANP-24. Do not invent new triggers: ask, and record the decision in a spec.
 
 ## 6. Architecture (macOS)
 
@@ -197,7 +203,7 @@ scripts/test-architecture-gate.sh
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
 - Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.
-- `ai-dev` is **not installed** on this Mac yet; end-to-end checks (ANP-9) need ai-dev ≥ v0.4.0 first.
+- `ai-dev` v0.7.0 is installed on this Mac (`~/.local/bin/ai-dev`); end-to-end checks use it.
 
 ## 9. Workflow: Spec Kit SDD
 
@@ -253,7 +259,6 @@ installed with the Claude integration: the steps are the skills in `.claude/skil
 
 ## 12. Open decisions (ask before assuming)
 
-- Triggers for `suggesting` and `unwell` (state map of ANP-21).
 - Signing team for Developer ID (ANP-29); until then builds are signed to run locally.
 - Exact window level and behavior over full-screen apps, to be validated on real hardware (MacBook with notch,
   external display without notch).

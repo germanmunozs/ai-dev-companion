@@ -595,6 +595,24 @@
         }
       }
     },
+    "reason.environmentUnreadable": {
+      "comment": "Unknown: ai-dev doctor, or the watch environment, could not be read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the environment check from ai-dev"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer la comprobación del entorno de ai-dev"
+          }
+        }
+      }
+    },
     "reason.featureUnknown": {
       "comment": "Unknown status: ai-dev does not know the feature. %@ = feature id, verbatim.",
       "extractionState": "manual",
@@ -627,6 +645,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "El ai-dev fijado a mano no existe o no se puede ejecutar: %@"
+          }
+        }
+      }
+    },
+    "reason.nextStepUnreadable": {
+      "comment": "Unknown: ai-dev workflow next, or the watch next step, could not be read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the next step from ai-dev"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el siguiente paso de ai-dev"
           }
         }
       }
@@ -739,6 +775,24 @@
         }
       }
     },
+    "status.celebrating": {
+      "comment": "Status: a person recorded the approval (Celebración), for 10 seconds. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — approved by a person"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — aprobada por una persona"
+          }
+        }
+      }
+    },
     "status.idle": {
       "comment": "Status: nothing needs attention. %1$@ = feature id, %2$@ = ai-dev workflow state, both verbatim.",
       "extractionState": "manual",
@@ -753,6 +807,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ está en %2$@: nada que hacer"
+          }
+        }
+      }
+    },
+    "status.satisfied": {
+      "comment": "Status: the latest agent run succeeded less than 10 s ago (Satisfecha); finishing is not approving. Not reachable in the app until ANP-24. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — the agent finished"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — el agente terminó"
+          }
+        }
+      }
+    },
+    "status.suggesting": {
+      "comment": "Status: the next step is the user's (Sugerente). %1$@ = feature id, %2$@ = the activity ai-dev recommends, both verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ — next step: %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ — siguiente paso: %2$@"
+          }
+        }
+      }
+    },
+    "status.unwell": {
+      "comment": "Status: an environment check fails (Indispuesta). %1$@ = feature id, %2$@ = the check name from ai-dev doctor, both verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ — environment check failing: %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ — falla una comprobación del entorno: %2$@"
+          }
+        }
+      }
+    },
+    "status.working": {
+      "comment": "Status: an agent run is in progress (Trabajando). Not reachable in the app until ANP-24. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — an agent is working"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — un agente está trabajando"
+          }
+        }
+      }
+    },
+    "status.worried": {
+      "comment": "Status: the latest agent run failed (Preocupada). Not reachable in the app until ANP-24. %@ = feature id, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — the agent run failed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — falló la ejecución del agente"
           }
         }
       }

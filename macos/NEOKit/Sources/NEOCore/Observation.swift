@@ -33,5 +33,26 @@ public enum ObservationResult: Sendable, Equatable {
   case versionUnreadable
   case versionTooOld(found: String)
   // Query
-  case queried(featureID: String, QueryResult)
+  case queried(featureID: String, FeatureReads)
+}
+
+/// What NEO read about the chosen feature (spec 004 data-model.md, *FeatureReads*). A poll and the
+/// live path both produce it.
+public struct FeatureReads: Sendable, Equatable {
+  /// The workflow state read (spec 001).
+  public var state: QueryResult
+  /// `workflow next` or the watch `next`; nil when not read, because the state read failed.
+  public var next: ReadResult<NextStepReport>?
+  /// `doctor` or the watch `environment`; nil when not read.
+  public var environment: ReadResult<EnvironmentReport>?
+
+  public init(
+    state: QueryResult,
+    next: ReadResult<NextStepReport>? = nil,
+    environment: ReadResult<EnvironmentReport>? = nil
+  ) {
+    self.state = state
+    self.next = next
+    self.environment = environment
+  }
 }

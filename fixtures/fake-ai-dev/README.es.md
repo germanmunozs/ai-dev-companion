@@ -5,13 +5,15 @@ de NEO nunca ejecuten el ai-dev real (research R17). Los contratos son
 [contracts/fixtures-and-fake.md](../../specs/001-notch-prototype/contracts/fixtures-and-fake.md) de la
 spec 001 y, para las formas de watch,
 [contracts/fixtures-and-fake.md](../../specs/002-watch-manual-path/contracts/fixtures-and-fake.md) de la
-spec 002;
-cambiarlo obliga a cambiar ese archivo y todas las suites de tests que usan el falso.
+spec 002; las formas `workflow next` y `doctor` vienen de la spec 004
+([research E10](../../specs/004-state-engine/research.md)); cambiarlo obliga a cambiar ese archivo y todas las suites de tests que usan el falso.
 
 | Invocación | Comportamiento |
 |---|---|
 | `version --format json` | reproduce `$FAKE_AIDEV_VERSION_CASE` |
 | `workflow state --format json -- <id>` | reproduce `$FAKE_AIDEV_CASES/<id>/`, o `$FAKE_AIDEV_CASES/feature-unknown/` si ese directorio no existe; un id vacío, `.`, `..` o que contiene `/` nunca nombra un caso |
+| `workflow next --format json -- <id>` | la misma búsqueda en `$FAKE_AIDEV_NEXT_CASES` (spec 004) |
+| `doctor --format json` | reproduce `$FAKE_AIDEV_DOCTOR_CASE` (spec 004) |
 | `watch --help` | reproduce `$FAKE_AIDEV_WATCH_HELP_CASE` |
 | `watch --format json --feature <id>` (exactamente estos 5 argumentos) | reproduce `$FAKE_AIDEV_WATCH_CASES/<id>/stdout` línea por línea, esperando `FAKE_AIDEV_LINE_DELAY` segundos antes de cada línea (una última línea sin terminar queda sin terminar). Después, con `FAKE_AIDEV_WATCH_HOLD` definida, sigue corriendo hasta recibir una señal; ante SIGTERM imprime una línea `watch_stopped` `signal` con el `seq` siguiente y sale con 0. Sin ella, escribe el `stderr` del caso y sale con su `exit`. Un id vacío, `.`, `..` o que contiene `/` reproduce `$FAKE_AIDEV_WATCH_CASES/usage/`; un id sin directorio de caso recibe la línea de uso, código 2 |
 | cualquier otra cosa | una línea de uso en la salida de error, código 2 |
@@ -19,6 +21,8 @@ cambiarlo obliga a cambiar ese archivo y todas las suites de tests que usan el f
 | Variable | Obligatoria | Significado |
 |---|---|---|
 | `FAKE_AIDEV_CASES` | sí | directorio de casos de `workflow state`, normalmente `fixtures/ai-dev/v0.5.2/workflow-state` |
+| `FAKE_AIDEV_NEXT_CASES` | para `workflow next` | directorio de casos de `workflow next`, normalmente `fixtures/ai-dev/v0.7.0/workflow-next` |
+| `FAKE_AIDEV_DOCTOR_CASE` | para `doctor` | directorio de caso que se reproduce para `doctor`, como `fixtures/ai-dev/v0.7.0/doctor/codex-integration-only` o [synthetic/doctor/all-pass](synthetic/doctor/all-pass/) |
 | `FAKE_AIDEV_VERSION_CASE` | sí | directorio de caso que se reproduce para `version` |
 | `FAKE_AIDEV_DELAY` | no | segundos de espera antes de responder |
 | `FAKE_AIDEV_ARGV_LOG` | no | archivo al que cada ejecución añade sus argumentos, uno por línea, y luego una línea vacía |

@@ -88,11 +88,14 @@ enum Fixtures {
     "snapshot-state-invalid", "usage-dotdot", "whitespace-id", "approval-live",
   ]
 
-  /// The hand-written `watch` cases; every one but `usage` observes the feature id `implemented`.
+  /// The hand-written `watch` cases; every one observes the feature id `implemented`, except `usage`,
+  /// `next-step-changed` (`planned`) and `environment-changed` (`approved`).
   static let syntheticWatchCaseNames = [
     "seq-gap", "repeat-seq", "resync", "no-snapshot-first", "other-schema", "not-json",
     "unknown-event-and-members", "feature-removed", "other-feature", "watch-unavailable",
     "project-gone", "internal-error", "approval-without-gate", "usage",
+    // spec 004
+    "next-step-changed", "environment-changed", "approval-abandonment", "next-malformed",
   ]
 
   static func realWatch(_ name: String) throws -> FixtureCase {
@@ -101,6 +104,40 @@ enum Fixtures {
 
   static func syntheticWatch(_ name: String) throws -> FixtureCase {
     try load(synthetic.appending(path: "watch/\(name)"))
+  }
+
+  // MARK: workflow next and doctor (spec 004, research E10)
+
+  /// Real outputs of ai-dev v0.7.0, captured by `scripts/capture-fixtures.sh`.
+  static let realV070 = repositoryRoot.appending(path: "fixtures/ai-dev/v0.7.0")
+
+  /// The real `workflow next` cases; each requests the feature id of its name, except
+  /// `usage-whitespace-id`, which requests `" "`.
+  static let realNextCaseNames = [
+    "draft", "specified", "planned", "tasked", "implemented", "approved", "abandoned",
+    "artifacts-inconsistent", "feature-unknown", "state-invalid", "usage-whitespace-id",
+  ]
+
+  static let realDoctorCaseNames = ["codex-integration-only", "not-a-repository"]
+
+  static let syntheticDoctorCaseNames = [
+    "all-pass", "both-integrations-fail", "inconsistent", "unknown-check-fails",
+  ]
+
+  static func workflowNext(_ name: String) throws -> FixtureCase {
+    try load(realV070.appending(path: "workflow-next/\(name)"))
+  }
+
+  static func syntheticNext(_ name: String) throws -> FixtureCase {
+    try load(synthetic.appending(path: "workflow-next/\(name)"))
+  }
+
+  static func doctor(_ name: String) throws -> FixtureCase {
+    try load(realV070.appending(path: "doctor/\(name)"))
+  }
+
+  static func syntheticDoctor(_ name: String) throws -> FixtureCase {
+    try load(synthetic.appending(path: "doctor/\(name)"))
   }
 
   /// A case's standard output split into lines without their `\n`. An unterminated last line is kept
