@@ -95,7 +95,13 @@ struct LiveUpdaterTests {
     .observation(
       .queried(
         featureID: id,
-        FeatureReads(state: .report(WorkflowStateReport(featureID: id, outcome: outcome)))))
+        FeatureReads(state: .report(WorkflowStateReport(featureID: id, outcome: outcome)))),
+      target: Self.anyProject(id))
+  }
+
+  /// The target `stateOnly` gives every observation, whose project is a temporary folder.
+  private static func anyProject(_ id: String) -> ObservationTarget {
+    ObservationTarget(projectPath: nil, featureID: id)
   }
 
   private func inUse(_ harness: Harness) -> LiveUpdate {
@@ -104,10 +110,11 @@ struct LiveUpdaterTests {
   }
 
   /// An update with its observation's `next` and `environment` left out, so spec 002's tests compare
-  /// only the workflow state (spec 004 adds the other two; `raw` keeps them).
+  /// only the workflow state (spec 004 adds the other two; `raw` keeps them, and the target).
   private static func stateOnly(_ update: LiveUpdate) -> LiveUpdate {
-    guard case .observation(.queried(let id, let reads)) = update else { return update }
-    return .observation(.queried(featureID: id, FeatureReads(state: reads.state)))
+    guard case .observation(.queried(let id, let reads), _) = update else { return update }
+    return .observation(
+      .queried(featureID: id, FeatureReads(state: reads.state)), target: anyProject(id))
   }
 
   /// Collects updates, with the time each arrived, until `count` arrived or `limit` passed.
@@ -197,7 +204,7 @@ struct LiveUpdaterTests {
       }.count >= 3
     }
     let reads: [FeatureReads] = collector.raw.compactMap {
-      if case .observation(.queried(_, let reads)) = $0 { return reads }
+      if case .observation(.queried(_, let reads), _) = $0 { return reads }
       return nil
     }
     #expect(reads.count == 3)
@@ -233,7 +240,7 @@ struct LiveUpdaterTests {
     await updater.setTarget(harness.target("approved"))
     let observations: ([LiveUpdate]) -> [ObservationResult] = { updates in
       updates.compactMap {
-        if case .observation(let observation) = $0 { return observation }
+        if case .observation(let observation, _) = $0 { return observation }
         return nil
       }
     }
@@ -377,10 +384,18 @@ struct LiveUpdaterTests {
     let later = updates[starts[1]...]
     #expect(
       !later.contains {
-        if case .observation(.queried(let id, _)) = $0 { return id == "implemented" }
+        if case .observation(.queried(let id, _), _) = $0 { return id == "implemented" }
         return false
       })
     #expect(firstPIDs.allSatisfy { !isRunning($0) })
+    // Each observation carries the target its process was started for, so a late one can be told
+    // apart, also when only the project differs.
+    let targets = collector.raw.compactMap { update -> ObservationTarget? in
+      if case .observation(_, let target) = update { return target }
+      return nil
+    }
+    #expect(targets.first == harness.target("implemented"))
+    #expect(targets.last == harness.target("planned"))
     await updater.stop()
   }
 
@@ -479,7 +494,7 @@ struct LiveUpdaterTests {
   /// Every observation is a valid report: a failure never publishes one of its own.
   private func observationsAreReports(_ updates: [LiveUpdate]) -> Bool {
     updates.allSatisfy {
-      guard case .observation(let observation) = $0 else { return true }
+      guard case .observation(let observation, _) = $0 else { return true }
       if case .queried(_, let reads) = observation, case .report = reads.state { return true }
       return false
     }

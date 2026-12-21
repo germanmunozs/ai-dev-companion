@@ -127,7 +127,7 @@ Actor; supervisor of research W5.
 
 | Member | Meaning |
 |---|---|
-| `updates: AsyncStream<LiveUpdate>` | `.observation(ObservationResult)`, `.mode(UpdateMode)`, `.inUse(AIDevInUse?)`; `prepareLive` → `unsupported` publishes `.mode(.unsupported)`, `notReady` publishes `.mode(.off)`, neither starts a process |
+| `updates: AsyncStream<LiveUpdate>` | `.observation(ObservationResult, target: ObservationTarget)` (the target its process was started for; the receiver ignores another target's, see [notes/late-results-of-previous-target.md](notes/late-results-of-previous-target.md)), `.mode(UpdateMode)`, `.inUse(AIDevInUse?)`; `prepareLive` → `unsupported` publishes `.mode(.unsupported)`, `notReady` publishes `.mode(.off)`, neither starts a process |
 | `setTarget(_:)` | stop, then prepare and start for the new target |
 | `aiDevChanged()` | same, after the manual path changes or a poll finds the ai-dev in use unusable while live, starting or restarting |
 | `retryNow()` | after a wake, or a poll that returns a valid report while `off` or `notRetried(projectGone)`: restart now if not live, including `notRetried` |
