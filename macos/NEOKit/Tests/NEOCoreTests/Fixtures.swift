@@ -140,6 +140,33 @@ enum Fixtures {
     try load(synthetic.appending(path: "doctor/\(name)"))
   }
 
+  // MARK: the rest of the adapter (spec 005)
+
+  /// The names of the case directories of `command` under `root` (`realV070` or `synthetic`), sorted.
+  static func caseNames(_ root: URL, _ command: String) throws -> [String] {
+    try FileManager.default.contentsOfDirectory(
+      at: root.appending(path: command), includingPropertiesForKeys: [.isDirectoryKey]
+    )
+    .filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true }
+    .map(\.lastPathComponent)
+    .sorted()
+  }
+
+  /// A case with its JSON object changed by `transform`, for one contract violation at a time.
+  static func mutated(_ fixture: FixtureCase, _ transform: (inout [String: Any]) -> Void) throws
+    -> FixtureCase
+  {
+    guard
+      var object = try JSONSerialization.jsonObject(with: fixture.standardOutput) as? [String: Any]
+    else {
+      throw FixtureError(description: "Not a JSON object: \(fixture.name)")
+    }
+    transform(&object)
+    var mutated = fixture
+    mutated.standardOutput = try JSONSerialization.data(withJSONObject: object)
+    return mutated
+  }
+
   /// A case's standard output split into lines without their `\n`. An unterminated last line is kept
   /// as a line; an empty output gives no lines.
   static func lines(of fixture: FixtureCase) -> [Data] {

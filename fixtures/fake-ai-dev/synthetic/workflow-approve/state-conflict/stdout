@@ -1,0 +1,1 @@
+{"feature_id":"state-conflict","outcome":"state_conflict","decision":"approval","approver":"fixtures@example.invalid","from_state":"implemented","supplied_target":"approved","target":"approved"}

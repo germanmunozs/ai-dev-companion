@@ -1,0 +1,11 @@
+workflow
+approve
+--format
+json
+--approver
+fixtures@example.invalid
+--reason
+fixture capture
+--
+committed-then-exit-2
+approved

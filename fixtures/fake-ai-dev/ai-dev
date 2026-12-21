@@ -1,7 +1,8 @@
 #!/bin/sh
 # Fake ai-dev for NEO's integration tests (spec 001 research R17 and contracts/fixtures-and-fake.md;
 # spec 002 research W13 and contracts/fixtures-and-fake.md for the watch forms; spec 004 research E10 for
-# workflow next and doctor).
+# workflow next and doctor; spec 005 FR-004 for guide, setup show, agents, agent select, agent run, approve
+# and abandon).
 # Replays fixture case directories; writes nothing except to standard output, standard
 # error and the optional FAKE_AIDEV_ARGV_LOG, never inside the working directory.
 
@@ -17,7 +18,7 @@ if [ -n "${FAKE_AIDEV_DELAY:-}" ]; then
 fi
 
 usage() {
-	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | workflow next --format json -- <feature-id> | doctor --format json | watch --help | watch --format json --feature <feature-id>" >&2
+	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | workflow next --format json -- <feature-id> | doctor --format json | watch --help | watch --format json --feature <feature-id> | the exact arguments of a spec 005 case" >&2
 	exit 2
 }
 
@@ -65,6 +66,28 @@ fi
 if [ $# -eq 3 ] && [ "$1" = "doctor" ] && [ "$2" = "--format" ] && [ "$3" = "json" ]; then
 	replay "${FAKE_AIDEV_DOCTOR_CASE:?FAKE_AIDEV_DOCTOR_CASE is not set}"
 fi
+
+# Spec 005: replays case $1 when the remaining arguments are exactly those in its `argv` file; anything
+# else is a usage error, so a test cannot get the answer to a question it did not ask. The state-changing
+# forms only replay files, like every other form: nothing is approved, abandoned or run.
+replay_exact() {
+	exact_case="$1"
+	shift
+	[ -f "$exact_case/argv" ] || usage
+	# The final "." keeps trailing newlines, which $(...) drops: an extra empty argument is not exact.
+	[ "$(printf '%s\n' "$@" && echo .)" = "$(cat "$exact_case/argv" && echo .)" ] || usage
+	replay "$exact_case"
+}
+
+case "${1:-} ${2:-}" in
+"workflow guide") replay_exact "${FAKE_AIDEV_GUIDE_CASE:?FAKE_AIDEV_GUIDE_CASE is not set}" "$@" ;;
+"setup show") replay_exact "${FAKE_AIDEV_SETUP_CASE:?FAKE_AIDEV_SETUP_CASE is not set}" "$@" ;;
+"agents --format") replay_exact "${FAKE_AIDEV_AGENTS_CASE:?FAKE_AIDEV_AGENTS_CASE is not set}" "$@" ;;
+"agent select") replay_exact "${FAKE_AIDEV_SELECT_CASE:?FAKE_AIDEV_SELECT_CASE is not set}" "$@" ;;
+"agent run") replay_exact "${FAKE_AIDEV_RUN_CASE:?FAKE_AIDEV_RUN_CASE is not set}" "$@" ;;
+"workflow approve") replay_exact "${FAKE_AIDEV_APPROVE_CASE:?FAKE_AIDEV_APPROVE_CASE is not set}" "$@" ;;
+"workflow abandon") replay_exact "${FAKE_AIDEV_ABANDON_CASE:?FAKE_AIDEV_ABANDON_CASE is not set}" "$@" ;;
+esac
 
 if [ $# -eq 2 ] && [ "$1" = "watch" ] && [ "$2" = "--help" ]; then
 	replay "${FAKE_AIDEV_WATCH_HELP_CASE:?FAKE_AIDEV_WATCH_HELP_CASE is not set}"

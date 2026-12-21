@@ -1,0 +1,1 @@
+Usage: ai-dev agent run [--format text|json] <agent-id> [instruction]

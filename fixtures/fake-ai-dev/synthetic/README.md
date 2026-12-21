@@ -24,3 +24,36 @@ values each case needs were changed.
 | `doctor/unknown-check-fails/` | `all-pass` plus a failing check with id `future-check`, `overall: not_ready`, exit 1 |
 | `workflow-next/unknown-outcome/` | `{"feature_id":"unknown-outcome","outcome":"future_outcome"}`, exit 0 |
 | `workflow-next/extra-key/` | the real `planned` report for id `extra-key`, plus `missing_artifacts`, a key the contract marks absent for `step_recommended`; exit 0 |
+
+## Spec 005: the rest of the adapter
+
+`workflow-guide/`, `setup-show/` and `agents/` are real v0.7.0 captures with one change each. `agent-select/`,
+`agent-run/` and `workflow-approve/` are written from ai-dev's contracts. *Rule* names the line of NEO's
+[contracts/adapter-consumption.md](../../../specs/005-adapter-fixtures/contracts/adapter-consumption.md) that the case checks, and *Result* what NEO's decoder gives.
+
+| Case | Content | Rule | Result |
+|---|---|---|---|
+| `workflow-guide/unknown-schema-version/` | the real `planned` report with `ai-dev.workflow-guide/v2`, exit 0 | common rule 4 | unreadable |
+| `workflow-guide/unknown-outcome/` | the same with `"outcome":"future_outcome"`, exit 0 | common rule 2 | unreadable |
+| `workflow-guide/outcome-exit-mismatch/` | the same `step_recommended` report with exit 1 | common rule 2 | unreadable |
+| `workflow-guide/missing-statement/` | the same without `statement`, exit 0 | guide: `statement` always required | unreadable |
+| `workflow-guide/extra-member/` | the same plus an unknown member `future`, exit 0 | unknown members are ignored | report |
+| `setup-show/unknown-schema-version/` | the real `not-configured` report with `ai-dev.setup/v2`, exit 0 | common rule 4 | unreadable |
+| `setup-show/wrong-command/` | the same with `"command":"apply"`, exit 0 | setup: `command` is `show` | unreadable |
+| `setup-show/source-on-invalid/` | the real `configuration-invalid` report plus `source`, exit 1 | setup table | unreadable |
+| `agents/unknown-availability/` | the real listing with `"availability":"unknown"` for the first agent, exit 0 | agents: `availability` | unreadable |
+| `agent-select/selection-inconsistent/` | `selection_inconsistent` with `mapped_agent_id`, exit 1; a normal ai-dev build never gives it | agent select table | report |
+| `agent-select/selected-with-mapped-id/` | `role_selected` with both agent ids, exit 0 | agent select table | unreadable |
+| `agent-select/missing-source/` | `role_selected` without `source`, exit 0 | agent select: `source` always required | unreadable |
+| `agent-run/agent-succeeded/` | `agent_succeeded` with an empty `explanation`, exit 0; no agent ran | agent run table | report |
+| `agent-run/agent-failed/` | `agent_failed`, exit 1; no agent ran | agent run table | report |
+| `agent-run/outcome-exit-mismatch/` | `agent_succeeded` with exit 1 | common rule 2 | unreadable |
+| `agent-run/missing-explanation/` | `agent_failed` without `explanation`, exit 1 | agent run table | unreadable |
+| `workflow-approve/state-conflict/` | `state_conflict`, exit 1 | approve/abandon table | report |
+| `workflow-approve/persistence-failed/` | `persistence_failed`, exit 1, with ai-dev's warning on standard error | approve/abandon table | report |
+| `workflow-approve/committed-then-exit-2/` | a complete `transition_applied` report, then a report failure: exit 2 | common rule 1 | outcome unknown: read the state again |
+| `workflow-approve/unknown-outcome/` | `"outcome":"future_outcome"`, exit 1 | common rule 2 | unreadable |
+| `workflow-approve/reason-without-request/` | `transition_applied` with a `reason` nobody gave, exit 0 | approve/abandon table | unreadable |
+| `workflow-approve/extra-member/` | `transition_applied` plus an unknown member `future`, exit 0 | unknown members are ignored | report |
+
+These approvals are test data by the reserved approver `fixtures@example.invalid`; nobody approved anything.

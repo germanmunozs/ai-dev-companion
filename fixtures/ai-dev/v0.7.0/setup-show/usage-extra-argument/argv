@@ -1,0 +1,5 @@
+setup
+show
+--format
+json
+extra

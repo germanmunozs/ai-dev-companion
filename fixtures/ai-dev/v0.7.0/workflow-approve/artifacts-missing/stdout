@@ -1,0 +1,1 @@
+{"feature_id":"planned","outcome":"artifacts_missing","decision":"approval","approver":"fixtures@example.invalid","from_state":"planned","supplied_target":"tasked","target":"tasked","missing_artifacts":["tasks.md"]}

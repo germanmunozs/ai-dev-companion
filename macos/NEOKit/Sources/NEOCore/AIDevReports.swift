@@ -173,7 +173,7 @@ public enum ReadResult<Report: Sendable & Equatable>: Sendable, Equatable {
 
 /// One JSON object decoded loosely, so the presence of each key can be checked (a key the contract
 /// marks absent must be absent, never `null`).
-private func jsonObject(_ data: Data) -> [String: Any]? {
+func jsonObject(_ data: Data) -> [String: Any]? {
   (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any]
 }
 

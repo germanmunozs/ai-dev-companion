@@ -10,7 +10,7 @@ No edites estos archivos a mano; vuelve a capturarlos.
 | Commit de ai-dev | 6b0c92a684d10340c239f116e38481f29546393f |
 | Plataforma | darwin/arm64 |
 | Fecha de captura (UTC) | 2026-12-07 |
-| Comando | `scripts/capture-fixtures.sh /Users/german/.local/bin/ai-dev` |
+| Comando | `scripts/capture-fixtures.sh ~/.local/bin/ai-dev` |
 
 Cada directorio de caso contiene `argv` (los argumentos tras el ejecutable, uno por línea), `stdout`
 y `stderr` (byte a byte) y `exit` (código de salida, en decimal, con salto de línea). Los comandos se
