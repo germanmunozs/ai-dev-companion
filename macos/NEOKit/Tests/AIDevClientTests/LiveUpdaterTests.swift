@@ -366,12 +366,15 @@ struct LiveUpdaterTests {
     _ = await collector.wait { $0.contains(report("implemented", .stateReported(.implemented))) }
     let firstPIDs = harness.registry.identifiers
     await updater.setTarget(harness.target("planned"))
-    let afterCall = collector.updates.count
-    _ = await collector.wait {
-      $0.dropFirst(afterCall).contains(report("planned", .featureUnknown))
-    }
+    _ = await collector.wait { $0.contains(report("planned", .featureUnknown)) }
     try? await Task.sleep(for: .seconds(1))
-    let later = collector.updates.dropFirst(afterCall)
+    // The boundary is the second `starting`, published before the call returns. The number of updates
+    // collected at that moment is not one: on a slow runner the collector is behind the stream, and
+    // updates published before the call are still on their way (CI flake on dev after PR #16).
+    let updates = collector.updates
+    let starts = updates.indices.filter { updates[$0] == .mode(.starting) }
+    try #require(starts.count == 2)
+    let later = updates[starts[1]...]
     #expect(
       !later.contains {
         if case .observation(.queried(let id, _)) = $0 { return id == "implemented" }
