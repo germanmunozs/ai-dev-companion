@@ -8,6 +8,11 @@ public enum LiveUpdate: Sendable, Equatable {
   case observation(ObservationResult)
   case mode(UpdateMode)
   case inUse(AIDevInUse?)
+  /// A recorded human approval (CLAUDE.md §3 rule 4) of the feature of `target`, the target the
+  /// watch process was started for, yielded just before the observation of the same event (spec 004
+  /// research E8). The receiver takes the instant, and ignores it unless `target` is still its own:
+  /// an update yielded before a target change can arrive after it.
+  case recordedApproval(target: ObservationTarget)
 }
 
 /// Supervises one `ai-dev watch --format json --feature <id>` process for the observed target
@@ -114,11 +119,16 @@ public actor LiveUpdater {
       publishMode(.unsupported)
     case .ready(let executable, let project, let featureID, _):
       publishMode(.starting)
-      start(executable: executable, project: project, featureID: featureID, generation: current)
+      start(
+        executable: executable, project: project, featureID: featureID, target: target,
+        generation: current)
     }
   }
 
-  private func start(executable: URL, project: URL, featureID: String, generation current: Int) {
+  private func start(
+    executable: URL, project: URL, featureID: String, target: ObservationTarget,
+    generation current: Int
+  ) {
     let process = StreamingProcess(killGrace: timing.killGrace, registry: registry)
     self.process = process
     session = LiveSession(featureID: featureID)
@@ -138,12 +148,14 @@ public actor LiveUpdater {
         return
       }
       for await event in stream {
-        await self?.handle(event, featureID: featureID, generation: current)
+        await self?.handle(event, featureID: featureID, target: target, generation: current)
       }
     }
   }
 
-  private func handle(_ event: StreamEvent, featureID: String, generation current: Int) async {
+  private func handle(
+    _ event: StreamEvent, featureID: String, target: ObservationTarget, generation current: Int
+  ) async {
     guard current == generation else { return }
     switch event {
     case .line(let line):
@@ -157,12 +169,18 @@ public actor LiveUpdater {
       let step = session.apply(watchEvent)
       self.session = session
       switch step {
-      case .state(let state):
+      case .state(let state, let recordedApproval):
+        // The session's next step and environment travel with the state (spec 004 research E5).
         let observation = ObservationResult.queried(
-          featureID: featureID, .report(WorkflowStateReport(featureID: featureID, outcome: state)))
+          featureID: featureID,
+          FeatureReads(
+            state: .report(WorkflowStateReport(featureID: featureID, outcome: state)),
+            next: session.next.map { .report($0) },
+            environment: session.environment.map { .report($0) }))
         Self.log.info(
           "Live observation seq \(watchEvent.seq, privacy: .public) at \(Date.now.timeIntervalSince1970, privacy: .public)"
         )
+        if recordedApproval { continuation.yield(.recordedApproval(target: target)) }
         continuation.yield(.observation(observation))
         if mode != .live { publishMode(.live) }
       case .nothing:
@@ -257,6 +275,9 @@ public actor LiveUpdater {
     let process = self.process
     self.process = nil
     session = nil
+    // The reader may not have reached `process.start` yet; `stop()` below makes that start refuse,
+    // so no child outlives its generation (CI flake on PR #10, G9 finding 1).
+    reader?.cancel()
     reader = nil
     startedAt = nil
     await process?.stop()

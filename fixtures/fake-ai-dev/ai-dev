@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fake ai-dev for NEO's integration tests (spec 001 research R17 and contracts/fixtures-and-fake.md;
-# spec 002 research W13 and contracts/fixtures-and-fake.md for the watch forms).
+# spec 002 research W13 and contracts/fixtures-and-fake.md for the watch forms; spec 004 research E10 for
+# workflow next and doctor).
 # Replays fixture case directories; writes nothing except to standard output, standard
 # error and the optional FAKE_AIDEV_ARGV_LOG, never inside the working directory.
 
@@ -16,7 +17,7 @@ if [ -n "${FAKE_AIDEV_DELAY:-}" ]; then
 fi
 
 usage() {
-	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | watch --help | watch --format json --feature <feature-id>" >&2
+	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | workflow next --format json -- <feature-id> | doctor --format json | watch --help | watch --format json --feature <feature-id>" >&2
 	exit 2
 }
 
@@ -45,6 +46,24 @@ if [ $# -eq 6 ] && [ "$1" = "workflow" ] && [ "$2" = "state" ] && [ "$3" = "--fo
 		replay "$cases/$id"
 	fi
 	replay "$cases/feature-unknown"
+fi
+
+# Spec 004: the same form for `workflow next`, from its own case directory.
+if [ $# -eq 6 ] && [ "$1" = "workflow" ] && [ "$2" = "next" ] && [ "$3" = "--format" ] &&
+	[ "$4" = "json" ] && [ "$5" = "--" ]; then
+	next_cases="${FAKE_AIDEV_NEXT_CASES:?FAKE_AIDEV_NEXT_CASES is not set}"
+	id="$6"
+	case "$id" in
+	"" | . | .. | */*) replay "$next_cases/feature-unknown" ;;
+	esac
+	if [ -d "$next_cases/$id" ]; then
+		replay "$next_cases/$id"
+	fi
+	replay "$next_cases/feature-unknown"
+fi
+
+if [ $# -eq 3 ] && [ "$1" = "doctor" ] && [ "$2" = "--format" ] && [ "$3" = "json" ]; then
+	replay "${FAKE_AIDEV_DOCTOR_CASE:?FAKE_AIDEV_DOCTOR_CASE is not set}"
 fi
 
 if [ $# -eq 2 ] && [ "$1" = "watch" ] && [ "$2" = "--help" ]; then

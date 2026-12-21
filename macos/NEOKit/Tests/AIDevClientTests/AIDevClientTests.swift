@@ -44,9 +44,33 @@ struct AIDevClientTests {
     var runs: [[String]] { TestSupport.runs(in: log) }
   }
 
+  /// The observation of a `workflow state` report for `id`, with the `workflow next` the fake replays
+  /// for `id` (v0.7.0) and the all-pass doctor report (spec 004).
   private func report(_ id: String, _ outcome: WorkflowStateReport.Outcome) -> ObservationResult {
-    .queried(featureID: id, .report(WorkflowStateReport(featureID: id, outcome: outcome)))
+    .queried(
+      featureID: id,
+      FeatureReads(
+        state: .report(WorkflowStateReport(featureID: id, outcome: outcome)),
+        next: Self.expectedNext(id), environment: Self.expectedEnvironment))
   }
+
+  private static func expectedNext(_ id: String) -> ReadResult<NextStepReport> {
+    var directory = TestSupport.nextCases.appending(path: id)
+    if !FileManager.default.fileExists(atPath: directory.path) {
+      directory = TestSupport.nextCases.appending(path: "feature-unknown")
+    }
+    let output = (try? Data(contentsOf: directory.appending(path: "stdout"))) ?? Data()
+    let exitText =
+      (try? String(contentsOf: directory.appending(path: "exit"), encoding: .utf8)) ?? ""
+    let exitCode = Int32(exitText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? -1
+    return NextStepReport.interpret(exitCode: exitCode, standardOutput: output, requestedID: id)
+  }
+
+  private static let expectedEnvironment: ReadResult<EnvironmentReport> = {
+    let output =
+      (try? Data(contentsOf: TestSupport.doctorAllPass.appending(path: "stdout"))) ?? Data()
+    return EnvironmentReport.interpret(exitCode: 0, standardOutput: output)
+  }()
 
   @Test("every real case comes back as its observation", arguments: Fixtures.allRealCases)
   func realCases(name: String) async throws {
@@ -57,13 +81,14 @@ struct AIDevClientTests {
       switch name {
       case "feature-unknown": report(name, .featureUnknown)
       case "state-invalid": report(name, .stateInvalid)
-      case "usage-whitespace-id": .queried(featureID: name, .failed(exitCode: 2))
+      case "usage-whitespace-id":
+        .queried(featureID: name, FeatureReads(state: .failed(exitCode: 2)))
       default: report(name, .stateReported(WorkflowState(token: name)!))
       }
     #expect(observation == expected)
   }
 
-  @Test("the query's argv is exactly workflow state --format json -- <id>")
+  @Test("the query's argv is exactly workflow state --format json -- <id>, then next and doctor")
   func queryArgv() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
@@ -72,6 +97,8 @@ struct AIDevClientTests {
       setup.runs == [
         ["version", "--format", "json"],
         ["workflow", "state", "--format", "json", "--", "implemented"],
+        ["workflow", "next", "--format", "json", "--", "implemented"],
+        ["doctor", "--format", "json"],
       ])
   }
 
@@ -90,7 +117,12 @@ struct AIDevClientTests {
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(cases: cases, argvLog: setup.log))
     #expect(await client.observe(setup.target("--help")) == report("--help", .featureUnknown))
-    #expect(setup.runs.last == ["workflow", "state", "--format", "json", "--", "--help"])
+    #expect(
+      setup.runs.suffix(3) == [
+        ["workflow", "state", "--format", "json", "--", "--help"],
+        ["workflow", "next", "--format", "json", "--", "--help"],
+        ["doctor", "--format", "json"],
+      ])
   }
 
   @Test("too old, (devel) and plain-text versions")
@@ -132,10 +164,10 @@ struct AIDevClientTests {
       environment: environment)
     #expect(
       await client.observe(setup.target("not-json"))
-        == .queried(featureID: "not-json", .unreadableOutput))
+        == .queried(featureID: "not-json", FeatureReads(state: .unreadableOutput)))
     #expect(
       await client.observe(setup.target("state-exit-mismatch"))
-        == .queried(featureID: "state-exit-mismatch", .unreadableOutput))
+        == .queried(featureID: "state-exit-mismatch", FeatureReads(state: .unreadableOutput)))
   }
 
   @Test("an id with no case comes back as the feature-unknown replay, whose id differs: unreadable")
@@ -144,7 +176,7 @@ struct AIDevClientTests {
     defer { TestSupport.cleanUp(setup.root) }
     #expect(
       await setup.client().observe(setup.target("no-such-feature"))
-        == .queried(featureID: "no-such-feature", .unreadableOutput))
+        == .queried(featureID: "no-such-feature", FeatureReads(state: .unreadableOutput)))
   }
 
   @Test("an empty feature id or project path → nothing chosen, no process started")
@@ -216,7 +248,8 @@ struct AIDevClientTests {
       [.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: setup.installed.path)
     _ = await client.observe(setup.target("draft"))
     #expect(setup.runs.filter { $0.first == "version" }.count == 2)
-    #expect(setup.runs.count == 6)
+    // Two versions, and four refreshes of state, next and doctor.
+    #expect(setup.runs.count == 14)
   }
 
   @Test("a query that times out is timedOut")

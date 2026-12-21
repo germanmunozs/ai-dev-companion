@@ -43,8 +43,10 @@ breaks one of them is wrong even if tests pass.
 4. **Finishing is not approving.** `agent_succeeded` → *Satisfied*. Only a recorded human approval →
    *Celebrating*: a `watch` `workflow_state_changed` with `to: "approved"` **and** a non-null `human_gate`
    whose `decision` is `"approval"`, or a `transition_applied` to `approved` returned by an
-   `ai-dev workflow approve` launched from NEO. A change to `approved` without `human_gate` (manual edit,
-   `git checkout`) does not celebrate.
+   `ai-dev workflow approve` launched from NEO. A change to `approved` without `human_gate` (a manual
+   edit) does not celebrate. A `git checkout` that restores a record with its approval entry does get a
+   `human_gate` from `watch`, and NEO accepts it as a recorded approval (owner's decision of 2026-12-19,
+   spec 004 *Clarifications*).
 5. **Fail closed to Unknown.** Missing binary, version below v0.4.0, unrecognized `schema_version`,
    undecodable output or exit code 2 → state **Unknown** with a clear reason. Never assume success.
    Within `ai-dev.watch/v1`, ignore unknown members and event types (the contract allows additions).
@@ -59,7 +61,8 @@ breaks one of them is wrong even if tests pass.
 
 ## 4. ai-dev integration facts
 
-- **Minimum version: v0.4.0** (first with `watch`). Current release: v0.5.2. Version comes from
+- **Minimum version: v0.4.0** (first with `watch`). Latest release: v0.8.0; v0.7.0 is installed on the
+  development Mac. Fixtures: `fixtures/ai-dev/v0.5.2/` and `fixtures/ai-dev/v0.7.0/`. Version comes from
   `ai-dev version --format json`; `ai-dev watch --help` succeeding is the documented support probe.
 - **Locating the binary:** GUI apps launched from Finder do **not** inherit the shell `PATH`. Search the
   process `PATH`, then `~/.local/bin`, then `/opt/homebrew/bin` and `/usr/local/bin`, and allow a manual path
@@ -90,28 +93,47 @@ UI names are Spanish in the tickets; code identifiers are English. Priority, hig
 |---|---|---|---|
 | 1 | `worried` | Preocupada | `agent_failed`, `execution_failed` (ANP-24) |
 | 2 | `awaitingReview` | Esperando revisión | a feature waits for human review (ANP-9, ANP-22) |
-| 3 | `suggesting` | Sugerente | *to define in the state-engine spec* |
+| 3 | `suggesting` | Sugerente | `workflow next` → `step_recommended` in `draft`…`tasked` (spec 004) |
 | 4 | `working` | Trabajando | an `agent run` launched from NEO is running (ANP-24) |
-| 5 | `unwell` | Indispuesta | *to define in the state-engine spec* |
+| 5 | `unwell` | Indispuesta | a counting `doctor` check fails, or `environment_changed` (spec 004) |
 | 6 | `satisfied` | Satisfecha | `agent_succeeded` (ANP-24) |
 | 7 | `celebrating` | Celebración | recorded human approval, see rule 3.4 (ANP-21) |
 | 8 | `idle` | Reposo | nothing needs attention |
 | — | `unknown` | Desconocida | state cannot be read, see rule 3.5 |
 
 The engine is a **pure function** (`inputs → NEOState + reason`) tested against the shared fixtures.
-Do not invent triggers marked *to define*: ask, and record the decision in the spec.
+Triggers are decided in `specs/004-state-engine/spec.md` (*Clarifications*, owner's decisions of
+2026-12-18). `claude-integration` or `codex-integration` failing alone does not count while the other
+passes. Preocupada, Trabajando and Satisfecha are decided by the engine only; the app gives no agent-run
+input until ANP-24. Do not invent new triggers: ask, and record the decision in a spec.
 
 ## 6. Architecture (macOS)
 
 ```
-macOS app target (NEO.app)          AppKit window + SwiftUI views; thin, no business logic
+macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observation service, composition root
   └── NEOKit (local Swift package)
-        ├── NEOCore      pure domain: NEOState, priority map, state engine, view models. No I/O.
+        ├── NEOCore      pure domain: NEOState, priority map, state engine, layout. No I/O.
         └── AIDevClient  binary locator, process runner (argv only), JSON decoding,
                          watch client (NDJSON, seq/resync, backoff), polling fallback
 ```
 
 - Dependencies point inward: app → `AIDevClient` → `NEOCore`. `NEOCore` imports only Foundation.
+- **MVVM in the app target** ([ADR-007](docs/architecture/adr-007-mvvm-app-architecture.md), accepted
+  2026-12-08, epic ANP-38). Rule: **View → ViewModel → Model**, nothing points outward.
+  - **Model:** `NEOCore`, `AIDevClient`, and in the app the observation service (`StatusRefresher`, no
+    presentation state; publishes a snapshot) and the preferences behind a protocol. No AppKit, no SwiftUI.
+  - **ViewModel:** `@MainActor @Observable` classes in the app target (`NEOViewModel`, `MenuViewModel`)
+    plus presentation helpers (`StatusText`). User actions are *intents* (methods). Never import AppKit or
+    SwiftUI. A state-changing action's confirmation is decided here, never in a view (§3 rule 3).
+  - **View:** SwiftUI views and the AppKit bridge (`NEOHostingView`, `NotchWindowController`,
+    `NotchPanel`, `StatusMenu`, `TargetDialogs`, `ScreenReader`). Render the ViewModel and send intents;
+    never import `AIDevClient`, never call a Model service.
+  - **Composition root:** `NEOApp`/`AppDelegate` only create and connect objects; the one declared exception
+    to the import rules.
+  - System events (wake, display changes) and AppKit-only effects (open a URL, quit, show a dialog) reach
+    the Model and ViewModels through small adapters behind protocols, created by the composition root.
+  - ViewModels are tested with Swift Testing in `NEOTests` with fake services and adapters; gate G8
+    (ANP-44) enforces the import rules.
 - **Swift 6 language mode, strict concurrency.** UI on `@MainActor`; process and watch clients are actors;
   events are delivered as `AsyncStream`. No `DispatchQueue` juggling in new code.
 - **Window:** borderless, non-activating `NSPanel` above the menu bar, `collectionBehavior` including
@@ -147,11 +169,12 @@ fixtures/ai-dev/                  real ai-dev JSON outputs + watch NDJSON, share
 fixtures/fake-ai-dev/             fake `ai-dev` executable for integration tests
 macos/
   NEO.xcodeproj                   app target, Info.plist, entitlements, assets, String Catalog
-  NEO/                            app sources (window, views, app lifecycle)
+  NEO/                            app sources: views, ViewModels, observation service, composition root (ADR-007)
   NEOKit/                         Swift package: Package.swift, Sources/{NEOCore,AIDevClient}, Tests/
   NEOTests/                       app unit-test bundle (Swift Testing, hosted by NEO.app)
 linux/                            later (Python + GTK4)
 docs/                             architecture, ADRs, measurements (English + .es.md)
+  architecture/                   ADRs from ADR-007 on (ADR-001–006 live in Confluence, space ANP)
 ```
 
 ## 8. Commands
@@ -165,15 +188,22 @@ swift format lint --strict --recursive macos/
 swift format --in-place --recursive macos/
 xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' build
 xcodebuild -project macos/NEO.xcodeproj -scheme NEO -destination 'platform=macOS' test
+scripts/check-architecture.sh
+scripts/test-architecture-gate.sh
 ```
 
-- `scripts/ci-gates.sh` runs gates G1–G7 in order and stops at the first failure; CI
+- `scripts/ci-gates.sh` runs gates G1–G8 in order and stops at the first failure; CI
   (`.github/workflows/ci.yml`, runner `xcode-27`, Xcode 27.2) runs the same script on every pull request
   into `dev` or `main`.
+- G8 enforces ADR-007's dependency rule (`specs/003-mvvm-architecture/contracts/architecture.md`):
+  every app file is in `App/`, `Model/`, `ViewModels/` or `Views/`; Model and ViewModels import no
+  AppKit, SwiftUI or Cocoa; views import no `AIDevClient` and name no Model service type; NEOCore
+  imports only Foundation. `test-architecture-gate.sh` proves the checker on deliberate violations in a
+  temporary copy, then `check-architecture.sh` checks the real tree.
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
 - Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.
-- `ai-dev` is **not installed** on this Mac yet; end-to-end checks (ANP-9) need ai-dev ≥ v0.4.0 first.
+- `ai-dev` v0.7.0 is installed on this Mac (`~/.local/bin/ai-dev`); end-to-end checks use it.
 
 ## 9. Workflow: Spec Kit SDD
 
@@ -229,7 +259,6 @@ installed with the Claude integration: the steps are the skills in `.claude/skil
 
 ## 12. Open decisions (ask before assuming)
 
-- Triggers for `suggesting` and `unwell` (state map of ANP-21).
 - Signing team for Developer ID (ANP-29); until then builds are signed to run locally.
 - Exact window level and behavior over full-screen apps, to be validated on real hardware (MacBook with notch,
   external display without notch).

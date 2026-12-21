@@ -1,7 +1,8 @@
 #!/bin/bash
-# Runs NEO's automated quality gates G1-G7 (specs/001-notch-prototype/plan.md and
-# specs/002-watch-manual-path/plan.md, *Quality Gates*) and fails on the first one that does not pass. Used by .github/workflows/ci.yml and runnable locally
-# from the repository root: scripts/ci-gates.sh
+# Runs NEO's automated quality gates G1-G8 (specs/001-notch-prototype/plan.md,
+# specs/002-watch-manual-path/plan.md and specs/003-mvvm-architecture/plan.md, *Quality Gates*) and
+# fails on the first one that does not pass. G8 runs before G7, so the cheap checks come first. Used by
+# .github/workflows/ci.yml and runnable locally from the repository root: scripts/ci-gates.sh
 #
 # Build products and result bundles go to a temporary directory ($RUNNER_TEMP on GitHub Actions).
 
@@ -78,6 +79,12 @@ no_match -rnE '"(approve|abandon|agent)"' macos/NEO macos/NEOKit/Sources
 no_match -rnE 'URLSession|NWConnection|NSURLConnection|CFStream|URLRequest' macos/NEO macos/NEOKit/Sources
 no_match -rnE 'FSEvent|DispatchSource\.makeFileSystemObjectSource|kqueue|NSFilePresenter' macos/NEO macos/NEOKit/Sources
 echo "no matches"
+
+# ADR-007's dependency rule (specs/003-mvvm-architecture/contracts/architecture.md): first prove the
+# checker catches each deliberate violation, then check the real tree.
+gate "G8 Architecture rules"
+scripts/test-architecture-gate.sh
+scripts/check-architecture.sh
 
 gate "G7 App tests"
 xcodebuild -project "$project" -scheme NEO -destination "$destination" \

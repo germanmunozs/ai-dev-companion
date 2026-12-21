@@ -1,4 +1,4 @@
-# Runs NEO's automated quality gates G1-G7 (scripts/ci-gates.sh) on every pull request into dev or
+# Runs NEO's automated quality gates G1-G8 (scripts/ci-gates.sh) on every pull request into dev or
 # main and on every push to them. No secrets and no signing identity: builds are signed ad hoc.
 name: CI
 

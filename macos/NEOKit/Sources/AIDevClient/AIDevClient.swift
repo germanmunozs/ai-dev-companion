@@ -3,7 +3,8 @@ import NEOCore
 import os
 
 /// NEO's only door to ai-dev in this feature (contracts/ai-dev-consumption.md): it runs
-/// `ai-dev version` and `ai-dev workflow state` read-only, never through a shell, and never reads a
+/// `ai-dev version`, `ai-dev workflow state`, `ai-dev workflow next` and `ai-dev doctor` read-only
+/// (spec 004 contracts/ai-dev-next-doctor-consumption.md), never through a shell, and never reads a
 /// file inside the project.
 public actor AIDevClient {
   private let runner: ProcessRunner
@@ -57,7 +58,8 @@ public actor AIDevClient {
     inUse = nil
   }
 
-  /// One refresh: Target → Locate → Version → Query; the first failing step ends it.
+  /// One refresh: Target → Locate → Version → Query; the first failing step ends it. After a state
+  /// report, the query also reads `workflow next` and `doctor` (spec 004).
   public func observe(_ target: ObservationTarget) async -> ObservationResult {
     let ready: (project: URL, featureID: String, executable: URL)
     switch await prepare(target) {
@@ -93,7 +95,66 @@ public actor AIDevClient {
       Self.log.error("ai-dev workflow state output exceeded the size cap")
       query = .unreadableOutput
     }
-    return .queried(featureID: featureID, query)
+    guard case .report = query else {
+      return .queried(featureID: featureID, FeatureReads(state: query))
+    }
+    let next = Self.nextRead(
+      await runner.run(
+        executable: executable,
+        arguments: ["workflow", "next", "--format", "json", "--", featureID],
+        currentDirectory: project,
+        environment: environment),
+      featureID: featureID)
+    let doctor = Self.environmentRead(
+      await runner.run(
+        executable: executable,
+        arguments: ["doctor", "--format", "json"],
+        currentDirectory: project,
+        environment: environment))
+    return .queried(
+      featureID: featureID, FeatureReads(state: query, next: next, environment: doctor))
+  }
+
+  /// Interprets a `workflow next` run (spec 004 contracts/ai-dev-next-doctor-consumption.md).
+  static func nextRead(_ result: ProcessResult, featureID: String) -> ReadResult<NextStepReport> {
+    switch result {
+    case .completed(let exitCode, let output, let error):
+      let read = NextStepReport.interpret(
+        exitCode: exitCode, standardOutput: output, requestedID: featureID)
+      if case .failed = read {
+        logFailure("workflow next", exitCode: exitCode, standardError: error)
+      }
+      return read
+    default:
+      return .failed(failure(result, command: "workflow next"))
+    }
+  }
+
+  /// Interprets a `doctor` run (spec 004 contracts/ai-dev-next-doctor-consumption.md).
+  static func environmentRead(_ result: ProcessResult) -> ReadResult<EnvironmentReport> {
+    switch result {
+    case .completed(let exitCode, let output, let error):
+      let read = EnvironmentReport.interpret(exitCode: exitCode, standardOutput: output)
+      if case .failed = read { logFailure("doctor", exitCode: exitCode, standardError: error) }
+      return read
+    default:
+      return .failed(failure(result, command: "doctor"))
+    }
+  }
+
+  /// The failure of a run that did not complete.
+  private static func failure(_ result: ProcessResult, command: String) -> ReadFailure {
+    switch result {
+    case .launchFailed:
+      log.error("ai-dev \(command, privacy: .public) failed to start")
+      return .launchFailed
+    case .timedOut:
+      log.error("ai-dev \(command, privacy: .public) timed out")
+      return .timedOut
+    case .outputTooLarge, .completed:
+      log.error("ai-dev \(command, privacy: .public) output exceeded the size cap")
+      return .unreadable
+    }
   }
 
   /// Target → Locate → Version, then the `watch --help` probe (spec 002 research W7). `notReady` when
@@ -251,8 +312,12 @@ public actor AIDevClient {
   }
 
   private func logFailure(_ command: String, exitCode: Int32, standardError: Data) {
-    let text = String(decoding: standardError.prefix(Self.standardErrorLogLimit), as: UTF8.self)
-    Self.log.error(
+    Self.logFailure(command, exitCode: exitCode, standardError: standardError)
+  }
+
+  private static func logFailure(_ command: String, exitCode: Int32, standardError: Data) {
+    let text = String(decoding: standardError.prefix(standardErrorLogLimit), as: UTF8.self)
+    log.error(
       "ai-dev \(command, privacy: .public) exit \(exitCode, privacy: .public): \(text, privacy: .private)"
     )
   }

@@ -6,7 +6,10 @@
 `environment`, `artifacts` and `next` included). Only the values each case needs were changed; `time` and
 `project` are fixed placeholders. Each directory has `argv`, `stdout` (NDJSON), `stderr` and `exit`, as in
 [contracts/fixtures-and-fake.md](../../../../specs/002-watch-manual-path/contracts/fixtures-and-fake.md).
-Every case observes the feature id `implemented`, except `usage`.
+Every case observes the feature id `implemented`, except `usage`, `next-step-changed` (`planned`) and
+`environment-changed` (`approved`). The spec 004 cases copy the real v0.7.0 captures in
+[`fixtures/ai-dev/v0.7.0/`](../../../ai-dev/v0.7.0/) instead, with every check passing (the synthetic
+`doctor/all-pass` report) unless the case is about the environment.
 
 The fake replays a case found under `FAKE_AIDEV_WATCH_CASES/<feature id>/`. Tests copy the scenario they
 need under the id they observe (`stageWatchCase`).
@@ -26,6 +29,10 @@ need under the id they observe (`stageWatchCase`).
 | `project-gone/` | snapshot (1), `watch_stopped` (2) `project_gone`; exit 1 | no restart for the same target |
 | `internal-error/` | snapshot (1), `watch_stopped` (2) `internal_error`; exit 2 | restart with backoff |
 | `approval-without-gate/` | snapshot (1) `implemented`, change (2) to `approved` with `human_gate: null` | an approved state without a recorded gate shows Idle like any other |
+| `next-step-changed/` | feature `planned`: snapshot (1) `specified` with next `plan`, change (2) to `planned` with an approval `human_gate`, `artifacts_changed` (3), `next_step_changed` (4) to `tasks`; every check passing | the next step follows the watch (spec 004) |
+| `environment-changed/` | feature `approved`, every check passing (1); `environment_changed` (2) with `git-tool` failing; `environment_changed` (3) with it passing again | the environment follows the watch (spec 004) |
+| `approval-abandonment/` | feature `implemented`: snapshot (1), change (2) to `abandoned` with `human_gate.decision` `abandonment`, `next_step_changed` (3) | a recorded abandonment never celebrates (spec 004) |
+| `next-malformed/` | snapshot (1) whose `next` is `step_recommended` without `current_state` | a malformed `next` rejects the line (spec 004) |
 | `usage/` | no `stdout`; the real `usage-dotdot` usage line on `stderr`; exit 2 | replayed for ids ai-dev rejects (`""`, `.`, `..`, ids with `/`) |
 
 Cases whose last line is not `watch_stopped` exit 0.

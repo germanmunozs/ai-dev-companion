@@ -1,0 +1,241 @@
+import Foundation
+import NEOCore
+import Observation
+
+@testable import NEO
+
+/// In-memory preferences with the same rules as `ObservationSettings`: an empty manual path means the
+/// automatic search.
+final class FakePreferences: ObservationPreferences, @unchecked Sendable {
+  private let lock = NSLock()
+  private var projectPath: String?
+  private var featureID: String?
+  private var manualPath: String?
+
+  init(projectPath: String? = nil, featureID: String? = nil, manualAIDevPath: String? = nil) {
+    self.projectPath = projectPath
+    self.featureID = featureID
+    self.manualPath = manualAIDevPath
+  }
+
+  var target: ObservationTarget {
+    lock.withLock { ObservationTarget(projectPath: projectPath, featureID: featureID) }
+  }
+
+  var manualAIDevPath: String? {
+    lock.withLock {
+      guard let manualPath, !manualPath.isEmpty else { return nil }
+      return manualPath
+    }
+  }
+
+  func setProjectPath(_ path: String) { lock.withLock { projectPath = path } }
+  func setFeatureID(_ id: String) { lock.withLock { featureID = id } }
+  func setManualAIDevPath(_ path: String?) { lock.withLock { manualPath = path } }
+}
+
+/// A `SystemEventSource` the test drives: `send(_:)` yields to every stream handed out so far.
+final class FakeSystemEvents: SystemEventSource, @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuations: [AsyncStream<SystemEvent>.Continuation] = []
+
+  func events() -> AsyncStream<SystemEvent> {
+    let (stream, continuation) = AsyncStream<SystemEvent>.makeStream()
+    lock.withLock { continuations.append(continuation) }
+    return stream
+  }
+
+  /// How many streams were handed out.
+  var streamCount: Int { lock.withLock { continuations.count } }
+
+  func send(_ event: SystemEvent) {
+    for continuation in lock.withLock({ continuations }) {
+      continuation.yield(event)
+    }
+  }
+}
+
+/// Records a snapshot each time Observation reports a change, plus the status of each publish.
+///
+/// Observation reports a change before the value is set, so the value is read on the next main-actor
+/// turn. Two publishes in one turn therefore look like one: tests that need each publish wait between
+/// them (plan, *Risks*).
+@MainActor
+final class SnapshotRecorder {
+  private let read: @MainActor () -> ObservationSnapshot
+  private var lastPublishCount: Int
+  private(set) var snapshots: [ObservationSnapshot] = []
+  /// The status of each publish seen, in order; an equal status published twice appears twice.
+  private(set) var published: [NEOStatus] = []
+
+  init(_ refresher: StatusRefresher) {
+    read = { refresher.snapshot }
+    lastPublishCount = refresher.snapshot.publishCount
+    track()
+  }
+
+  private func track() {
+    withObservationTracking {
+      _ = read()
+    } onChange: { [weak self] in
+      Task { @MainActor in
+        self?.record()
+        self?.track()
+      }
+    }
+  }
+
+  private func record() {
+    let snapshot = read()
+    snapshots.append(snapshot)
+    if snapshot.publishCount != lastPublishCount {
+      lastPublishCount = snapshot.publishCount
+      published.append(snapshot.status)
+    }
+  }
+}
+
+/// An observation service the test drives (spec 003 T020): a settable snapshot and the calls received.
+@MainActor
+@Observable
+final class FakeObservationService: ObservationService {
+  var snapshot: ObservationSnapshot
+  @ObservationIgnored private(set) var calls: [String] = []
+
+  init(target: ObservationTarget = ObservationTarget(projectPath: nil, featureID: nil)) {
+    snapshot = ObservationSnapshot(target: target)
+  }
+
+  /// Publishes `status` as the refresher does: one assignment, `publishCount` + 1.
+  func publish(_ status: NEOStatus) {
+    var next = snapshot
+    next.status = status
+    next.publishCount += 1
+    snapshot = next
+  }
+
+  func requestRefresh() { calls.append("requestRefresh") }
+
+  func updateTarget(projectPath: String, featureID: String) {
+    calls.append("updateTarget \(projectPath)|\(featureID)")
+  }
+
+  func updateAIDevPath(_ path: String?) { calls.append("updateAIDevPath \(path ?? "nil")") }
+}
+
+/// Screens the test sets, with a count of reads.
+@MainActor
+final class FakeScreens: ScreenProviding {
+  var current: [ScreenDescriptor]
+  private(set) var reads = 0
+
+  init(_ screens: [ScreenDescriptor] = []) {
+    current = screens
+  }
+
+  func screens() -> [ScreenDescriptor] {
+    reads += 1
+    return current
+  }
+
+  /// A 14-inch MacBook Pro at its default scaling, as `NSScreen` reports it.
+  static let fourteenInch: ScreenDescriptor = {
+    let width = 1512.0
+    let height = 982.0
+    let notchWidth = 184.0
+    let notchHeight = 32.0
+    let side = (width - notchWidth) / 2
+    return ScreenDescriptor(
+      id: 1,
+      frame: LayoutRect(x: 0, y: 0, width: width, height: height),
+      visibleFrame: LayoutRect(x: 0, y: 0, width: width, height: height - notchHeight),
+      safeAreaTop: notchHeight,
+      auxiliaryTopLeft: LayoutRect(x: 0, y: height - notchHeight, width: side, height: notchHeight),
+      auxiliaryTopRight: LayoutRect(
+        x: width - side, y: height - notchHeight, width: side, height: notchHeight),
+      isBuiltin: true,
+      isPrimary: true,
+      menuBarFallbackHeight: 24)
+  }()
+}
+
+/// Waits up to about 2 s for `condition`.
+@MainActor
+func eventually(_ condition: @MainActor () async -> Bool) async -> Bool {
+  for _ in 0..<1000 {
+    if await condition() { return true }
+    try? await Task.sleep(for: .milliseconds(2))
+  }
+  return await condition()
+}
+
+/// Dialogs with scripted answers; each call is recorded with its `current` argument (spec 003 T029).
+@MainActor
+final class FakeDialogs: TargetDialogPresenting {
+  var projectAnswer: String?
+  var featureAnswer: String?
+  var aiDevAnswer: String?
+  private(set) var calls: [String] = []
+
+  func chooseProject(current: String?) -> String? {
+    calls.append("chooseProject \(current ?? "nil")")
+    return projectAnswer
+  }
+
+  func chooseFeature(current: String) -> String? {
+    calls.append("chooseFeature \(current)")
+    return featureAnswer
+  }
+
+  func chooseAIDev(current: String?) -> String? {
+    calls.append("chooseAIDev \(current ?? "nil")")
+    return aiDevAnswer
+  }
+}
+
+/// Records the AppKit effects asked for.
+@MainActor
+final class FakeEffects: AppEffects {
+  private(set) var opened: [URL] = []
+  private(set) var quits = 0
+
+  func open(_ url: URL) { opened.append(url) }
+  func quit() { quits += 1 }
+}
+
+/// A `MenuViewModel` on fakes, for the menu tests.
+@MainActor
+struct MenuFixture {
+  let service: FakeObservationService
+  let preferences: FakePreferences
+  let dialogs = FakeDialogs()
+  let effects = FakeEffects()
+  let viewModel: MenuViewModel
+
+  init(
+    status: NEOStatus = .initial, projectPath: String? = nil, featureID: String? = nil,
+    mode: UpdateMode = .off, inUse: AIDevInUse? = nil, manualAIDevPath: String? = nil,
+    bundle: Bundle = TestBundles.english
+  ) {
+    preferences = FakePreferences(
+      projectPath: projectPath, featureID: featureID, manualAIDevPath: manualAIDevPath)
+    service = FakeObservationService(target: preferences.target)
+    service.snapshot.status = status
+    service.snapshot.mode = mode
+    service.snapshot.inUse = inUse
+    viewModel = MenuViewModel(
+      service: service, preferences: preferences, dialogs: dialogs, effects: effects,
+      text: StatusText(bundle: bundle))
+  }
+
+  var entries: [MenuEntry] { viewModel.entries }
+
+  /// The items, separators left out.
+  var items: [MenuItem] {
+    entries.compactMap {
+      if case .item(let item) = $0 { item } else { nil }
+    }
+  }
+
+  var titles: [String] { items.map(\.title) }
+}

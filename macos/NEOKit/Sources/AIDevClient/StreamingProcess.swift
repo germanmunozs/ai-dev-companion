@@ -26,6 +26,9 @@ public actor StreamingProcess {
   private let registry: ChildProcessRegistry
   private var process: Process?
   private var output: Output?
+  /// Set by `stop()`, even before any child started: a stopped `StreamingProcess` never starts one,
+  /// so a `start` that runs after its owner already stopped it cannot leave an untracked child.
+  private var stopRequested = false
 
   /// The running child's identifier, for the registry and tests.
   public var processIdentifier: pid_t? { process?.processIdentifier }
@@ -143,13 +146,15 @@ public actor StreamingProcess {
     }
   }
 
-  /// Starts the child; nil when it cannot start. A second `start` while a child runs is refused.
+  /// Starts the child; nil when it cannot start. A second `start` while a child runs is refused, and
+  /// so is any `start` after `stop()`.
   public func start(
     executable: URL,
     arguments: [String],
     currentDirectory: URL,
     environment: [String: String]? = nil
   ) -> AsyncStream<StreamEvent>? {
+    guard !stopRequested else { return nil }
     if let process, process.isRunning { return nil }
     guard let standardInput = FileHandle(forReadingAtPath: "/dev/null") else { return nil }
     defer { try? standardInput.close() }
@@ -214,8 +219,9 @@ public actor StreamingProcess {
     return stream
   }
 
-  /// Sends SIGTERM, then SIGKILL after `killGrace` if the child still runs.
+  /// Sends SIGTERM, then SIGKILL after `killGrace` if the child still runs; no child starts afterwards.
   public func stop() {
+    stopRequested = true
     guard let process, process.isRunning else { return }
     process.terminate()
     let grace = killGrace

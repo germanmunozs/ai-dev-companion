@@ -93,7 +93,9 @@ struct LiveUpdaterTests {
 
   private func report(_ id: String, _ outcome: WorkflowStateReport.Outcome) -> LiveUpdate {
     .observation(
-      .queried(featureID: id, .report(WorkflowStateReport(featureID: id, outcome: outcome))))
+      .queried(
+        featureID: id,
+        FeatureReads(state: .report(WorkflowStateReport(featureID: id, outcome: outcome)))))
   }
 
   private func inUse(_ harness: Harness) -> LiveUpdate {
@@ -101,7 +103,15 @@ struct LiveUpdaterTests {
       AIDevInUse(path: harness.installed.path, version: "v0.5.2", source: .automatic, usable: true))
   }
 
+  /// An update with its observation's `next` and `environment` left out, so spec 002's tests compare
+  /// only the workflow state (spec 004 adds the other two; `raw` keeps them).
+  private static func stateOnly(_ update: LiveUpdate) -> LiveUpdate {
+    guard case .observation(.queried(let id, let reads)) = update else { return update }
+    return .observation(.queried(featureID: id, FeatureReads(state: reads.state)))
+  }
+
   /// Collects updates, with the time each arrived, until `count` arrived or `limit` passed.
+  /// `updates` and `timed` hold only the workflow state of each observation; `raw` holds all of it.
   private final class Collector: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [(update: LiveUpdate, at: ContinuousClock.Instant)] = []
@@ -119,8 +129,11 @@ struct LiveUpdaterTests {
       lock.withLock { items.append((update, .now)) }
     }
 
-    var updates: [LiveUpdate] { lock.withLock { items.map(\.update) } }
-    var timed: [(update: LiveUpdate, at: ContinuousClock.Instant)] { lock.withLock { items } }
+    var raw: [LiveUpdate] { lock.withLock { items.map(\.update) } }
+    var updates: [LiveUpdate] { raw.map(LiveUpdaterTests.stateOnly) }
+    var timed: [(update: LiveUpdate, at: ContinuousClock.Instant)] {
+      lock.withLock { items.map { (LiveUpdaterTests.stateOnly($0.update), $0.at) } }
+    }
 
     func wait(for count: Int, within limit: Duration = .seconds(10)) async -> [LiveUpdate] {
       let deadline = ContinuousClock.now + limit
@@ -153,17 +166,135 @@ struct LiveUpdaterTests {
     let updater = harness.updater()
     let collector = Collector(updater.updates)
     await updater.setTarget(harness.target("implemented"))
-    let updates = await collector.wait(for: 5)
+    let updates = await collector.wait(for: 6)
+    // Spec 004 T031: the recorded approval comes just before its observation.
     #expect(
-      Array(updates.prefix(5)) == [
+      Array(updates.prefix(6)) == [
         inUse(harness),
         .mode(.starting),
         report("implemented", .stateReported(.implemented)),
         .mode(.live),
+        .recordedApproval(target: harness.target("implemented")),
         report("implemented", .stateReported(.approved)),
       ])
     // No workflow state read while live.
     #expect(!harness.runs.contains { $0.first == "workflow" })
+    await updater.stop()
+  }
+
+  @Test("next-step-changed: observations carry the next step and environment (spec 004 T018)")
+  func nextStepChanged() async throws {
+    let harness = try Harness()
+    defer { harness.cleanUp() }
+    try harness.stage("next-step-changed", as: "planned")
+    let updater = harness.updater()
+    let collector = Collector(updater.updates)
+    await updater.setTarget(harness.target("planned"))
+    _ = await collector.wait { updates in
+      updates.filter {
+        if case .observation = $0 { return true }
+        return false
+      }.count >= 3
+    }
+    let reads: [FeatureReads] = collector.raw.compactMap {
+      if case .observation(.queried(_, let reads)) = $0 { return reads }
+      return nil
+    }
+    #expect(reads.count == 3)
+    #expect(
+      reads.first?.next
+        == .report(
+          NextStepReport(
+            featureID: "planned", outcome: .stepRecommended(state: .specified, activity: "plan"))))
+    #expect(
+      reads.last?.next
+        == .report(
+          NextStepReport(
+            featureID: "planned", outcome: .stepRecommended(state: .planned, activity: "tasks"))))
+    #expect(
+      reads.last?.state
+        == .report(WorkflowStateReport(featureID: "planned", outcome: .stateReported(.planned))))
+    guard case .report(let environment) = reads.last?.environment else {
+      Issue.record("no environment")
+      await updater.stop()
+      return
+    }
+    #expect(environment.ready)
+    await updater.stop()
+  }
+
+  @Test("environment-changed: Reposo, then Indispuesta naming Git, then Reposo (spec 004 T025)")
+  func environmentChanged() async throws {
+    let harness = try Harness()
+    defer { harness.cleanUp() }
+    try harness.stage("environment-changed", as: "approved")
+    let updater = harness.updater()
+    let collector = Collector(updater.updates)
+    await updater.setTarget(harness.target("approved"))
+    let observations: ([LiveUpdate]) -> [ObservationResult] = { updates in
+      updates.compactMap {
+        if case .observation(let observation) = $0 { return observation }
+        return nil
+      }
+    }
+    _ = await collector.wait { observations($0).count >= 3 }
+    let now = ContinuousClock.now
+    let states = observations(collector.raw).map {
+      StateEngine.status(for: EngineInputs(observation: $0, now: now))
+    }
+    #expect(states.map(\.state) == [.idle, .unwell, .idle])
+    #expect(states.dropFirst().first?.detail == .unwell(checkName: "Git"))
+    await updater.stop()
+  }
+
+  /// The `.recordedApproval` updates and the observation right after each.
+  private func approvals(in updates: [LiveUpdate]) -> [(ObservationTarget, LiveUpdate?)] {
+    updates.enumerated().compactMap { index, update in
+      guard case .recordedApproval(let target) = update else { return nil }
+      return (target, updates.indices.contains(index + 1) ? updates[index + 1] : nil)
+    }
+  }
+
+  @Test(
+    "approval-live yields recordedApproval just before the approved observation (spec 004 T030)")
+  func recordedApproval() async throws {
+    let harness = try Harness()
+    defer { harness.cleanUp() }
+    try harness.stageReal("approval-live", as: "implemented", droppingFinalStop: true)
+    let updater = harness.updater()
+    let collector = Collector(updater.updates)
+    await updater.setTarget(harness.target("implemented"))
+    let updates = await collector.wait { !approvals(in: $0).isEmpty && $0.count >= 7 }
+    let found = approvals(in: updates)
+    #expect(found.count == 1)
+    #expect(found.first?.0 == harness.target("implemented"))
+    #expect(found.first?.1 == report("implemented", .stateReported(.approved)))
+    await updater.stop()
+  }
+
+  @Test(
+    "approval-without-gate and approval-abandonment yield no recordedApproval",
+    arguments: ["approval-without-gate", "approval-abandonment"])
+  func noRecordedApproval(name: String) async throws {
+    let harness = try Harness()
+    defer { harness.cleanUp() }
+    try harness.stage(name, droppingFinalStop: true)
+    let updater = harness.updater()
+    let collector = Collector(updater.updates)
+    await updater.setTarget(harness.target("implemented"))
+    let updates = await collector.wait { updates in
+      updates.filter {
+        if case .observation = $0 { return true }
+        return false
+      }.count >= 2
+    }
+    // Let the rest of the case arrive.
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(approvals(in: collector.updates).isEmpty)
+    #expect(
+      updates.contains(
+        report(
+          "implemented", .stateReported(name == "approval-abandonment" ? .abandoned : .approved))))
     await updater.stop()
   }
 
@@ -174,6 +305,7 @@ struct LiveUpdaterTests {
     try harness.stage("approval-without-gate")
     let updater = harness.updater(lineDelay: "1")
     let collector = Collector(updater.updates)
+    let begun = ContinuousClock.now
     await updater.setTarget(harness.target("implemented"))
     _ = await collector.wait(for: 5)
     let observations = collector.timed.filter {
@@ -183,7 +315,10 @@ struct LiveUpdaterTests {
     try #require(observations.count == 2)
     // The second line is printed 1 s after the first; its observation follows within 2 s of it.
     #expect(observations[1].at - observations[0].at < .seconds(3))
-    #expect(observations[1].at - observations[0].at > .milliseconds(500))
+    // The fake sleeps 1 s before each line, so the second line exists 2 s after `begun` at the
+    // earliest. Anchored on `begun` (taken before the child exists), this holds however late the
+    // collector receives either update; a bound between two arrivals failed on a busy CI runner.
+    #expect(observations[1].at - begun >= .seconds(2))
     await updater.stop()
   }
 
@@ -323,26 +458,26 @@ struct LiveUpdaterTests {
     return nil
   }
 
-  /// The arrival time of each `restarting` and the `starting` that follows it.
-  private func restartGaps(_ collector: Collector) -> [Duration] {
-    var gaps: [Duration] = []
-    var failedAt: ContinuousClock.Instant?
+  /// The arrival time of each `starting` that follows a `restarting`.
+  private func restartStarts(_ collector: Collector) -> [ContinuousClock.Instant] {
+    var starts: [ContinuousClock.Instant] = []
+    var restarting = false
     for (update, at) in collector.timed {
       if isRestarting(update) {
-        failedAt = at
-      } else if update == .mode(.starting), let start = failedAt {
-        gaps.append(at - start)
-        failedAt = nil
+        restarting = true
+      } else if update == .mode(.starting), restarting {
+        starts.append(at)
+        restarting = false
       }
     }
-    return gaps
+    return starts
   }
 
   /// Every observation is a valid report: a failure never publishes one of its own.
   private func observationsAreReports(_ updates: [LiveUpdate]) -> Bool {
     updates.allSatisfy {
       guard case .observation(let observation) = $0 else { return true }
-      if case .queried(_, .report) = observation { return true }
+      if case .queried(_, let reads) = observation, case .report = reads.state { return true }
       return false
     }
   }
@@ -359,6 +494,7 @@ struct LiveUpdaterTests {
     if let output { try TestSupport.writeWatchCase(output, as: "implemented", in: harness.cases) }
     let updater = harness.updater(hold: hold, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
+    let begun = ContinuousClock.now
     await updater.setTarget(harness.target("implemented"))
     let updates = await collector.wait(within: .seconds(10)) {
       $0.filter { self.isRestarting($0) }.count >= 3
@@ -367,12 +503,13 @@ struct LiveUpdaterTests {
     await updater.stop()
     let label = name ?? real ?? "generated"
     #expect(updates.compactMap { attempt($0) }.prefix(3) == [1, 2, 3], "\(label)")
-    let gaps = restartGaps(collector)
-    #expect(gaps.count >= 3, "\(label)")
-    if gaps.count >= 3 {
-      #expect(gaps[0] >= .milliseconds(90), "\(label)")
-      #expect(gaps[1] >= .milliseconds(190), "\(label)")
-      #expect(gaps[2] >= .milliseconds(390), "\(label)")
+    // The k-th restart's `starting` follows k backoff waits of 100, 200 and 400 ms, all after
+    // `begun`: at least 100, 300 and 700 ms after it, however late the collector receives an update.
+    // A constant 100 ms wait would reach only 300 ms by the third, so this also shows the growth.
+    let starts = restartStarts(collector)
+    #expect(starts.count >= 3, "\(label)")
+    for (index, least) in [100, 300, 700].enumerated() where index < starts.count {
+      #expect(starts[index] - begun >= .milliseconds(least), "\(label)")
     }
     #expect(observationsAreReports(updates), "\(label)")
     // `starting` is published just before a process logs its argv, so the last one may not show.
@@ -472,6 +609,7 @@ struct LiveUpdaterTests {
     try harness.stageReal("snapshot-implemented", as: "implemented")
     let updater = harness.updater(hold: true, timing: Self.failureTiming(stall: .milliseconds(400)))
     let collector = Collector(updater.updates)
+    let begun = ContinuousClock.now
     await updater.setTarget(harness.target("implemented"))
     let updates = await collector.wait { $0.filter { self.isRestarting($0) }.count >= 2 }
     await updater.stop()
@@ -479,7 +617,9 @@ struct LiveUpdaterTests {
     let live = collector.timed.first { $0.update == .mode(.live) }?.at
     let failed = collector.timed.first { isRestarting($0.update) }?.at
     if let live, let failed {
-      #expect(failed - live >= .milliseconds(350))
+      // The stall timer starts after `begun`, so its restart cannot arrive sooner than 400 ms after
+      // it, however late the collector receives `live`.
+      #expect(failed - begun >= .milliseconds(400))
       #expect(failed - live < .seconds(3))
     } else {
       Issue.record("no live or no restart: \(updates)")
@@ -530,6 +670,7 @@ struct LiveUpdaterTests {
       try harness.stage(name)
       let updater = harness.updater(lineDelay: "0.3", hold: true, timing: Self.failureTiming())
       let collector = Collector(updater.updates)
+      let begun = ContinuousClock.now
       await updater.setTarget(harness.target("implemented"))
       let expected: [LiveUpdate] =
         name == "seq-gap"
@@ -555,9 +696,10 @@ struct LiveUpdaterTests {
       #expect(!collector.updates.contains { self.isRestarting($0) }, "\(name)")
       // The state after the gap comes with the snapshot (line 4 or 5), not with an ignored line.
       if observations.count == expected.count {
-        let last = observations[observations.count - 1].at - observations[0].at
-        // Lines arrive every 0.3 s: the ignored line is 0.6 s after the first, the snapshot 0.9 s.
-        #expect(last >= .milliseconds(750), "\(name)")
+        // The fake sleeps 0.3 s before each line: the ignored line exists 0.9 s after `begun` at the
+        // earliest, the snapshot (line 4) 1.2 s. Anchored on `begun`, not on another arrival.
+        let last = observations[observations.count - 1].at - begun
+        #expect(last >= .milliseconds(1200), "\(name)")
       }
     }
   }
@@ -636,7 +778,11 @@ struct LiveUpdaterTests {
       }
     }
     await updater.setTarget(harness.target("implemented"))
-    _ = await collector.wait { $0.last == .mode(.live) }
+    // The last process is live once a `live` follows the last `starting`; its snapshot observation
+    // may come after it, so `last == live` alone could wait the full 10 s.
+    _ = await collector.wait {
+      ($0.lastIndex(of: .mode(.live)) ?? -1) > ($0.lastIndex(of: .mode(.starting)) ?? .max)
+    }
     try? await Task.sleep(for: .seconds(1))
     let watchers = harness.registry.identifiers.filter { isRunning($0) }
     #expect(watchers.count == 1, "\(watchers)")

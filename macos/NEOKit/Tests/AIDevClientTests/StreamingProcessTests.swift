@@ -221,19 +221,78 @@ struct StreamingProcessTests {
     let source = TestSupport.syntheticWatchCases.appending(path: "seq-gap")
     try TestSupport.stageWatchCase(source, as: "implemented", in: setup.cases)
     let process = StreamingProcess(registry: setup.registry)
+    // With hold the child keeps running after its last line until it is stopped, so receiving every
+    // line before this test stops it proves they arrive as printed. Comparing arrival times instead
+    // failed on a busy CI runner, which can read the first line late.
     let stream = try #require(
       await process.start(
         executable: TestSupport.fake, arguments: Self.liveArguments,
-        currentDirectory: setup.workingDirectory, environment: setup.environment(lineDelay: "1")))
-    var times: [Duration] = []
+        currentDirectory: setup.workingDirectory,
+        environment: setup.environment(lineDelay: "0.2", hold: true)))
     let start = ContinuousClock.now
-    for await event in stream {
-      if case .line = event { times.append(ContinuousClock.now - start) }
+    // Only so a broken stream cannot hang the test; the lines come within about 1 s.
+    let watchdog = Task {
+      try? await Task.sleep(for: .seconds(15))
+      await process.stop()
     }
-    #expect(times.count == 4)
-    // The last line is printed about 3 s after the first. Asking for only 1 s leaves 2 s for a busy
-    // machine (tests run in parallel) to read the first line late; with 0.5 s it failed once in CI.
-    #expect(times.last! - times.first! >= .milliseconds(1000))
+    var lines: [StreamEvent] = []
+    var allLinesAt: Duration?
+    for await event in stream {
+      guard case .line = event else { continue }
+      lines.append(event)
+      if lines.count == 4 {
+        allLinesAt = ContinuousClock.now - start
+        await process.stop()
+      }
+    }
+    watchdog.cancel()
+    #expect(Array(lines.prefix(4)) == (try expectedLines(source)))
+    let arrival = try #require(allLinesAt)
+    #expect(arrival < .seconds(10), "the lines came only after the watchdog stopped the child")
+  }
+
+  @Test("stop() before start() makes start return nil and spawn no child (G9 finding 1 race)")
+  func stopBeforeStart() async throws {
+    let setup = try Setup()
+    defer { setup.cleanUp() }
+    let source = TestSupport.syntheticWatchCases.appending(path: "approval-without-gate")
+    try TestSupport.stageWatchCase(source, as: "implemented", in: setup.cases)
+    let process = StreamingProcess(registry: setup.registry)
+    await process.stop()
+    #expect(
+      await process.start(
+        executable: TestSupport.fake, arguments: Self.liveArguments,
+        currentDirectory: setup.workingDirectory, environment: setup.environment(hold: true))
+        == nil)
+    #expect(await process.processIdentifier == nil)
+    #expect(setup.registry.identifiers.isEmpty)
+    #expect(TestSupport.runs(in: setup.log).isEmpty)
+  }
+
+  @Test("a process that was stopped never starts again")
+  func noStartAfterStop() async throws {
+    let setup = try Setup()
+    defer { setup.cleanUp() }
+    let source = TestSupport.syntheticWatchCases.appending(path: "approval-without-gate")
+    try TestSupport.stageWatchCase(source, as: "implemented", in: setup.cases)
+    let process = StreamingProcess(registry: setup.registry)
+    let stream = try #require(
+      await process.start(
+        executable: TestSupport.fake, arguments: Self.liveArguments,
+        currentDirectory: setup.workingDirectory, environment: setup.environment(hold: true)))
+    let pid = try #require(await process.processIdentifier)
+    await process.stop()
+    // Exit 0 or 128 + SIGTERM, depending on whether the fake had set its trap yet.
+    let last = await collect(stream).last
+    #expect(last == .exited(0) || last == .exited(128 + SIGTERM))
+    #expect(
+      await process.start(
+        executable: TestSupport.fake, arguments: Self.liveArguments,
+        currentDirectory: setup.workingDirectory, environment: setup.environment(hold: true))
+        == nil)
+    // Still the first child: the refused start launched none.
+    #expect(await process.processIdentifier == pid)
+    #expect(setup.registry.identifiers.isEmpty)
   }
 
   @Test("a path that cannot run makes start return nil")

@@ -15,6 +15,8 @@ struct WatchEventTests {
     case .workflowStateChanged: "workflow_state_changed"
     case .featureAdded: "feature_added"
     case .featureRemoved: "feature_removed"
+    case .nextStepChanged: "next_step_changed"
+    case .environmentChanged: "environment_changed"
     case .resyncRequired: "resync_required"
     case .watchStopped: "watch_stopped"
     case .heartbeat: "heartbeat"
@@ -33,11 +35,11 @@ struct WatchEventTests {
   }
 
   private func snapshotFeatures(_ event: WatchEvent) throws -> [String: FeatureState] {
-    guard case .snapshot(let features) = event.kind else {
+    guard case .snapshot(let features, _) = event.kind else {
       Issue.record("not a snapshot: \(event)")
       throw FixtureError(description: "not a snapshot")
     }
-    return features
+    return features.mapValues(\.state)
   }
 
   // MARK: Real captures
@@ -137,7 +139,8 @@ struct WatchEventTests {
       events[2]
         == WatchEvent(
           seq: 3,
-          kind: .workflowStateChanged(feature: "implemented", state: .stateReported(.approved))
+          kind: .workflowStateChanged(
+            feature: "implemented", state: .stateReported(.approved), humanGate: nil)
         ))
   }
 
@@ -192,14 +195,51 @@ struct WatchEventTests {
     #expect(WatchEvent.decode(line: data(change)) == nil)
   }
 
-  @Test("human_gate is never read: with or without it, the change decodes the same")
-  func humanGateIgnored() throws {
+  @Test("human_gate decodes: approval (real), absent or null (none), abandonment (spec 004 T028)")
+  func humanGate() throws {
     let live = try decodeAll(try Fixtures.realWatch("approval-live"))
+    #expect(
+      live.first { typeName($0) == "workflow_state_changed" }?.kind
+        == .workflowStateChanged(
+          feature: "implemented", state: .stateReported(.approved), humanGate: .approval))
     let withoutGate = try decodeAll(try Fixtures.syntheticWatch("approval-without-gate"))
-    let expected = WatchEvent.Kind.workflowStateChanged(
-      feature: "implemented", state: .stateReported(.approved))
-    #expect(live.first { typeName($0) == "workflow_state_changed" }?.kind == expected)
-    #expect(withoutGate[1].kind == expected)
+    #expect(
+      withoutGate[1].kind
+        == .workflowStateChanged(
+          feature: "implemented", state: .stateReported(.approved), humanGate: nil))
+    let abandonment = try decodeAll(try Fixtures.syntheticWatch("approval-abandonment"))
+    #expect(
+      abandonment[1].kind
+        == .workflowStateChanged(
+          feature: "implemented", state: .stateReported(.abandoned), humanGate: .abandonment))
+  }
+
+  private static let changePrefix =
+    #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"workflow_state_changed","data":{"feature":"a","state":{"feature_id":"a","state":"approved","terminal":true,"outcome":"state_reported"}"#
+
+  @Test(
+    "human_gate null, absent, approval, abandonment and an unknown decision",
+    arguments: [
+      ("", nil), (#","human_gate":null"#, nil),
+      (#","human_gate":{"decision":"approval","approver":"x"}"#, HumanGateDecision.approval),
+      (#","human_gate":{"decision":"abandonment"}"#, .abandonment),
+      (#","human_gate":{"decision":"future"}"#, .other("future")),
+    ])
+  func humanGateValues(member: String, expected: HumanGateDecision?) {
+    #expect(
+      WatchEvent.decode(line: data(Self.changePrefix + member + "}}"))?.kind
+        == .workflowStateChanged(
+          feature: "a", state: .stateReported(.approved), humanGate: expected))
+  }
+
+  @Test(
+    "a human_gate that is not null nor an object with a string decision rejects the line",
+    arguments: [
+      #","human_gate":{}"#, #","human_gate":{"decision":1}"#, #","human_gate":"approval""#,
+      #","human_gate":[]"#,
+    ])
+  func malformedHumanGate(member: String) {
+    #expect(WatchEvent.decode(line: data(Self.changePrefix + member + "}}")) == nil)
   }
 
   @Test("feature_removed and feature_added decode their members")
@@ -210,12 +250,170 @@ struct WatchEventTests {
     #expect(
       other[1]
         == WatchEvent(
-          seq: 2, kind: .workflowStateChanged(feature: "planned", state: .stateReported(.tasked))))
-    #expect(
-      other[2]
-        == WatchEvent(
-          seq: 3, kind: .featureAdded(feature: "new-feature", state: .stateReported(.draft))))
+          seq: 2,
+          kind: .workflowStateChanged(
+            feature: "planned", state: .stateReported(.tasked), humanGate: nil)))
+    guard case .featureAdded(let added, let feature) = other[2].kind else {
+      Issue.record("expected feature_added")
+      return
+    }
+    #expect(added == "new-feature")
+    #expect(feature.state == .stateReported(.draft))
+    #expect(feature.next.featureID == "new-feature")
     let resync = try decodeAll(try Fixtures.syntheticWatch("resync"))
     #expect(resync[1] == WatchEvent(seq: 2, kind: .resyncRequired))
+  }
+
+  // MARK: spec 004: next and environment (research E5)
+
+  /// One line of a fixture as a JSON object, to break one member at a time.
+  private func object(_ line: Data) throws -> [String: Any] {
+    try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
+  }
+
+  private func line(_ object: [String: Any]) throws -> Data {
+    try JSONSerialization.data(withJSONObject: object)
+  }
+
+  @Test("the snapshot keeps each feature's next step and the environment (v0.5.2 and v0.7.0)")
+  func snapshotNextAndEnvironment() throws {
+    for fixture in [
+      try Fixtures.realWatch("snapshot-implemented"),
+      try Fixtures.load(Fixtures.realV070.appending(path: "watch/snapshot-implemented")),
+    ] {
+      let events = try decodeAll(fixture)
+      guard case .snapshot(let features, let environment) = events[0].kind else {
+        Issue.record("not a snapshot")
+        return
+      }
+      #expect(
+        features["implemented"]?.next
+          == NextStepReport(
+            featureID: "implemented",
+            outcome: .stepRecommended(state: .implemented, activity: "review")))
+      #expect(environment.ready == false)
+      #expect(environment.firstCountingFailure?.id == "git-repository")
+    }
+    let unknown = try decodeAll(try Fixtures.realWatch("snapshot-feature-unknown"))
+    guard case .snapshot(let features, _) = unknown[0].kind else { return }
+    #expect(features["feature-unknown"]?.next.outcome == .featureUnknown)
+  }
+
+  @Test("next_step_changed decodes its feature and next step")
+  func nextStepChanged() throws {
+    let events = try decodeAll(try Fixtures.syntheticWatch("next-step-changed"))
+    #expect(events.count == 4)
+    #expect(
+      events[3]
+        == WatchEvent(
+          seq: 4,
+          kind: .nextStepChanged(
+            feature: "planned",
+            next: NextStepReport(
+              featureID: "planned", outcome: .stepRecommended(state: .planned, activity: "tasks"))))
+    )
+    let live = try decodeAll(
+      try Fixtures.load(Fixtures.realV070.appending(path: "watch/approval-live")))
+    #expect(
+      live.contains {
+        $0.kind
+          == .nextStepChanged(
+            feature: "implemented",
+            next: NextStepReport(
+              featureID: "implemented", outcome: .workflowTerminal(state: .approved)))
+      })
+  }
+
+  @Test("every line of the new synthetic watch cases decodes, except next-malformed")
+  func newSyntheticCases() throws {
+    for name in ["next-step-changed", "environment-changed", "approval-abandonment"] {
+      for line in Fixtures.lines(of: try Fixtures.syntheticWatch(name)) {
+        #expect(WatchEvent.decode(line: line) != nil, "\(name)")
+      }
+    }
+    let malformed = Fixtures.lines(of: try Fixtures.syntheticWatch("next-malformed"))
+    #expect(WatchEvent.decode(line: malformed[0]) == nil)
+  }
+
+  @Test("a snapshot without environment, or a feature without next, rejects the line")
+  func missingMembers() throws {
+    let original = try object(Fixtures.lines(of: try Fixtures.realWatch("snapshot-implemented"))[0])
+    var noEnvironment = original
+    var data = try #require(noEnvironment["data"] as? [String: Any])
+    data.removeValue(forKey: "environment")
+    noEnvironment["data"] = data
+    #expect(WatchEvent.decode(line: try line(noEnvironment)) == nil)
+
+    var noNext = original
+    data = try #require(noNext["data"] as? [String: Any])
+    var features = try #require(data["features"] as? [[String: Any]])
+    features[0].removeValue(forKey: "next")
+    data["features"] = features
+    noNext["data"] = data
+    #expect(WatchEvent.decode(line: try line(noNext)) == nil)
+
+    #expect(WatchEvent.decode(line: try line(original)) != nil)
+  }
+
+  @Test(
+    "a malformed next or environment rejects the line",
+    arguments: [
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"next_step_changed","data":{"feature":"a","next":{"feature_id":"b","outcome":"feature_unknown"}}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"next_step_changed","data":{"feature":"a","next":{"feature_id":"a","outcome":"future"}}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"next_step_changed","data":{"feature":"a"}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"next_step_changed","data":{"next":{"feature_id":"a","outcome":"feature_unknown"}}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":1,"type":"snapshot","data":{"features":[],"environment":{"overall":"ready","checks":[]}}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":1,"type":"snapshot","data":{"features":[],"environment":"x"}}"#,
+    ])
+  func malformedNextOrEnvironment(text: String) {
+    #expect(WatchEvent.decode(line: data(text)) == nil)
+  }
+
+  @Test("an empty snapshot with a valid environment decodes")
+  func emptySnapshot() {
+    let text =
+      #"{"schema_version":"ai-dev.watch/v1","seq":1,"type":"snapshot","data":{"features":[],"environment":{"overall":"ready","checks":[{"id":"git-tool","name":"Git","status":"pass"}]}}}"#
+    #expect(
+      WatchEvent.decode(line: data(text))
+        == WatchEvent(
+          seq: 1,
+          kind: .snapshot(
+            features: [:],
+            environment: EnvironmentReport(
+              ready: true, checks: [.init(id: "git-tool", name: "Git", failed: false)]))))
+  }
+
+  // MARK: spec 004 US3: environment_changed
+
+  @Test("environment_changed decodes to the full environment that replaces the session's")
+  func environmentChanged() throws {
+    let lines = Fixtures.lines(of: try Fixtures.syntheticWatch("environment-changed"))
+    let failing = try #require(WatchEvent.decode(line: lines[1]))
+    guard case .environmentChanged(let environment) = failing.kind else {
+      Issue.record("not environmentChanged: \(failing.kind)")
+      return
+    }
+    #expect(failing.seq == 2)
+    #expect(environment.ready == false)
+    #expect(environment.firstCountingFailure?.id == "git-tool")
+    #expect(environment.firstCountingFailure?.name == "Git")
+    let restored = try #require(WatchEvent.decode(line: lines[2]))
+    guard case .environmentChanged(let after) = restored.kind else {
+      Issue.record("not environmentChanged: \(restored.kind)")
+      return
+    }
+    #expect(after.firstCountingFailure == nil)
+  }
+
+  @Test(
+    "an environment_changed without a valid environment rejects the line",
+    arguments: [
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"environment_changed","data":{"checks":[]}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"environment_changed","data":{"checks":[],"environment":"x"}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"environment_changed","data":{"checks":[],"environment":{"overall":"ready","checks":[]}}}"#,
+      #"{"schema_version":"ai-dev.watch/v1","seq":2,"type":"environment_changed","data":{"checks":[],"environment":{"overall":"ready","checks":[{"id":"git-tool","name":"Git","status":"fail"}]}}}"#,
+    ])
+  func malformedEnvironmentChanged(text: String) {
+    #expect(WatchEvent.decode(line: data(text)) == nil)
   }
 }
