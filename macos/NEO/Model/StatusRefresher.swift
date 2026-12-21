@@ -6,7 +6,8 @@ import Observation
 /// research W6). Polls run at launch, every 30 s while not live, on wake, after the project or feature
 /// changes, and on "Refresh Now". Requests during a poll set a pending flag that triggers exactly one
 /// more poll when it ends, so two never overlap. A live observation is published at once; a poll that
-/// started before it is discarded when it ends.
+/// started before it is discarded when it ends. Results of a target that is no longer the current one,
+/// live or polled, are ignored.
 ///
 /// Spec 003 research M1: what it knows is one observable `snapshot`; everything else is bookkeeping.
 ///
@@ -185,7 +186,13 @@ final class StatusRefresher {
 
   private func apply(_ update: LiveUpdate) {
     switch update {
-    case .observation(let observation):
+    case .observation(let observation, let target):
+      // Only the current target's: one yielded by the old process before a target change can arrive
+      // after it. It must not count either, or the new target's first poll would be discarded.
+      guard target == settings.target else {
+        Log.app.info("Live observation of another target ignored")
+        return
+      }
       liveObservations += 1
       evaluate(observation)
     case .recordedApproval(let target):
@@ -214,8 +221,12 @@ final class StatusRefresher {
       pending = false
       // The target is read when the poll starts.
       let liveCount = liveObservations
-      let observation = await observe(settings.target)
-      if liveObservations == liveCount {
+      let target = settings.target
+      let observation = await observe(target)
+      if target != settings.target {
+        // The target changed while it ran; `updateTarget` requested the poll of the new one.
+        Log.app.info("Poll discarded: the target changed while it ran")
+      } else if liveObservations == liveCount {
         evaluate(observation)
         // Only a published poll acts on live updates: a discarded one is older than the live state
         // (code review G9).

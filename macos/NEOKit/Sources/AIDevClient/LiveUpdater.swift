@@ -5,13 +5,15 @@ import os
 /// What the live updater publishes (spec 002 data-model.md, *LiveUpdater*).
 public enum LiveUpdate: Sendable, Equatable {
   /// A state from the live process, in the shape of a poll, so `StateEngine` is reused unchanged.
-  case observation(ObservationResult)
+  /// `target` is the target the watch process was started for. The receiver ignores the update unless
+  /// it is still its own: an update yielded before a target change can arrive after it.
+  case observation(ObservationResult, target: ObservationTarget)
   case mode(UpdateMode)
   case inUse(AIDevInUse?)
   /// A recorded human approval (CLAUDE.md §3 rule 4) of the feature of `target`, the target the
   /// watch process was started for, yielded just before the observation of the same event (spec 004
-  /// research E8). The receiver takes the instant, and ignores it unless `target` is still its own:
-  /// an update yielded before a target change can arrive after it.
+  /// research E8). The receiver takes the instant, and ignores it unless `target` is still its own,
+  /// as for an observation.
   case recordedApproval(target: ObservationTarget)
 }
 
@@ -181,7 +183,7 @@ public actor LiveUpdater {
           "Live observation seq \(watchEvent.seq, privacy: .public) at \(Date.now.timeIntervalSince1970, privacy: .public)"
         )
         if recordedApproval { continuation.yield(.recordedApproval(target: target)) }
-        continuation.yield(.observation(observation))
+        continuation.yield(.observation(observation, target: target))
         if mode != .live { publishMode(.live) }
       case .nothing:
         break
