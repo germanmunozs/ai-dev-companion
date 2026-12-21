@@ -6,6 +6,53 @@ Aquí se registran todos los cambios importantes de NEO. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), y las versiones siguen
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.2.0] - 2026-12-20
+
+NEO ahora muestra el más urgente de sus estados para la feature que observa.
+
+### Añadido
+
+- **Un motor de estados con un mapa de prioridades** (ANP-21, spec 004). Del más urgente al menos
+  urgente: *Esperando tu revisión*, *Sugerente*, *Indispuesta*, *Celebración*, *Reposo*.
+  *Desconocida* sigue ganando cuando el estado no se puede leer.
+  - **Sugerente.** En `draft`, `specified`, `planned` o `tasked`, cuando `ai-dev workflow next` dice
+    que el siguiente paso es del usuario. El menú lo muestra, por ejemplo "004-login — siguiente paso:
+    plan".
+  - **Indispuesta.** Cuando falla una comprobación de `ai-dev doctor`, por ejemplo "falla una
+    comprobación del entorno: Project Constitution". Que falle `claude-integration` o
+    `codex-integration` no cuenta mientras la otra pase.
+  - **Celebración**, durante 10 segundos, cuando una persona registra una aprobación con
+    `ai-dev workflow approve`. Terminar una feature no es aprobarla: cambiar el estado a `approved` a
+    mano no celebra.
+  - Cada estado nuevo tiene su propia cara, que se distingue por la forma y no por el color, y su texto
+    en inglés y español.
+- NEO lee el siguiente paso y el entorno desde `ai-dev watch` cuando la actualización en vivo está
+  activa, y desde `ai-dev workflow next` y `ai-dev doctor` cuando consulta cada 30 segundos.
+- Dos razones nuevas de *Desconocida*: no se pudo leer de ai-dev el siguiente paso o la comprobación
+  del entorno.
+- **Consumo en reposo medido** (ANP-10, spec 004): 0,012 % de CPU y 15 MB para NEO con actualización
+  en vivo, más 0,025 % de CPU y 11 MB para su `ai-dev watch`, en un MacBook Pro M1 Pro.
+
+### Cambiado
+
+- La app se organiza en Model, ViewModels y Views (MVVM, ADR-007, ANP-38, spec 003), con una
+  comprobación de CI que hace cumplir la regla de dependencias. No cambia nada visible.
+
+### Corregido
+
+- Un reinicio de la actualización en vivo en el momento equivocado podía dejar un proceso
+  `ai-dev watch` en marcha que nadie usaba, hasta que NEO se cerraba (ANP-18, spec 002).
+
+### Limitaciones conocidas
+
+- La app está firmada ad hoc, no con un Developer ID, y no está notarizada (ANP-29). macOS pide
+  confirmar la primera vez que se abre; ver el README.
+- NEO observa una feature de un proyecto a la vez.
+- NEO todavía no tiene panel, notificaciones ni acciones, así que los estados de agente
+  (*Preocupada*, *Trabajando*, *Satisfecha*) existen en el motor pero nunca aparecen en la app
+  (ANP-24).
+- Las caras de NEO son provisionales hasta el diseño final.
+
 ## [0.1.0] - 2026-12-08
 
 La primera versión de NEO para macOS.
@@ -49,4 +96,5 @@ La primera versión de NEO para macOS.
 - NEO todavía no tiene panel, notificaciones ni acciones.
 - La cara de NEO es provisional hasta el diseño final.
 
+[0.2.0]: https://github.com/germanmunozs/ai-dev-companion/releases/tag/v0.2.0
 [0.1.0]: https://github.com/germanmunozs/ai-dev-companion/releases/tag/v0.1.0
