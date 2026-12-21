@@ -1,0 +1,6 @@
+agent
+run
+--format
+json
+claude-code
+hi

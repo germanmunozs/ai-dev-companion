@@ -1,0 +1,2 @@
+use "ai-dev workflow abandon" to abandon a feature
+Usage: ai-dev workflow approve [--format text|json] --approver <identity> [--reason <text>] <feature-id> <target-state>

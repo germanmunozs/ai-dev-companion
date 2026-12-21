@@ -1,0 +1,1 @@
+{"feature_id":"approved","outcome":"transition_invalid","decision":"approval","approver":"fixtures@example.invalid","from_state":"approved","supplied_target":"specified","target":"specified"}

@@ -1,0 +1,11 @@
+workflow
+abandon
+--format
+json
+--approver
+fixtures@example.invalid
+--reason
+fixture capture
+--
+approved
+abandoned

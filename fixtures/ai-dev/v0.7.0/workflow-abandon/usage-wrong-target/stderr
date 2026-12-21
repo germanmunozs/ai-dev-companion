@@ -1,0 +1,2 @@
+abandonment requires target "abandoned"
+Usage: ai-dev workflow abandon [--format text|json] --approver <identity> --reason <text> <feature-id> <target-state>

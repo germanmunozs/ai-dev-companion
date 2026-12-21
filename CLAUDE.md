@@ -69,10 +69,15 @@ breaks one of them is wrong even if tests pass.
   in preferences (ANP-15). Resolve to an absolute path once and reuse it.
 - **Exit codes (uniform):** `0` positive result · `1` negative domain result (refusal, not ready, agent
   failure, invalid state) — still valid JSON to interpret · `2` usage error or internal failure → Unknown.
-- **Read-only commands:** `workflow state|next|guide <feature>`, `doctor`, `setup show`, `agents`, `version`, `watch`.
+- **Read-only commands:** `workflow state|next|guide <feature>`, `doctor`, `setup show`, `agents`,
+  `agent select <role>`, `version`, `watch`.
+- **`setup show` reasons** are `{code, value}` objects, with `value` optional. ai-dev's contract does not
+  document that JSON shape (`specs/005-adapter-fixtures/research.md` F3).
 - **State-changing commands (confirmation required):** `agent run <agent> [instruction]`,
   `workflow approve --approver ID [--reason T] <feature> <target>`,
   `workflow abandon --approver ID --reason T <feature> abandoned`.
+  - Exit 2 from `approve` or `abandon` means **outcome unknown**: the decision may have been committed. An
+    unreadable answer is no proof either. Read the state again; never claim "applied" or "not applied".
 - **Workflow states:** `draft → specified → planned → tasked → implemented → approved`, plus `abandoned`
   from any non-terminal state. `approved` and `abandoned` are terminal. No `workflow-state.json` ⇒ `draft`.
 - **`ai-dev watch --format json`** (NDJSON, one object per line, `schema_version: "ai-dev.watch/v1"`):

@@ -1,0 +1,1 @@
+{"feature_id":"extra-member","outcome":"transition_applied","decision":"approval","approver":"fixtures@example.invalid","from_state":"implemented","supplied_target":"approved","target":"approved","reason":"fixture capture","future":{"a":[1]}}

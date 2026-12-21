@@ -1,0 +1,1 @@
+{"feature_id":"abandon-draft","outcome":"transition_applied","decision":"abandonment","approver":"fixtures@example.invalid","from_state":"draft","supplied_target":"abandoned","target":"abandoned","reason":"fixture capture"}
