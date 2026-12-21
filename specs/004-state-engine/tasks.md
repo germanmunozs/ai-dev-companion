@@ -294,9 +294,15 @@ activity.
   CPU and memory in `evidence.md` against SC-005. If polling exceeds the budget, stop and ask the
   owner (plan *Risks*).
 - [X] T042 Run `/code-review` on the branch and record the result in `evidence.md`.
-- [ ] T043 With the owner's go-ahead: commit, push `feature/004-state-engine` and open a pull request
+- [X] T043 With the owner's go-ahead: commit, push `feature/004-state-engine` and open a pull request
   into `dev`. Propose Jira comments for ANP-21 (and a progress note on ANP-16 and ANP-17), and post
   them only after the owner agrees.
+
+  Owner's go-ahead "Sí, súbelo": commit `7f5641b`, pull request #12 into `dev` (CI run 50459217456
+  passed). Comments posted 2026-12-19 after "Sí, publícalos" on ANP-21 (10063), ANP-16 (10064) and
+  ANP-17 (10065). After the owner merged #12 into `dev` (`3155ea5`), ANP-21 was moved to Done the
+  same day with a comment linking the pull request and `evidence.md` (10066). ANP-16 and ANP-17 stay
+  open.
 
 ---
 

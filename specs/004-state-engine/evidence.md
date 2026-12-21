@@ -651,3 +651,18 @@ whose workflow state is `planned` since M18 (NEO shows Sugerente).
   their values from before the manual checks (`observation.projectPath` = the scratchpad
   `m10-project`, `observation.featureID` = `implemented`, no `aidev.manualPath`), and no NEO is left
   running, as before the checks.
+
+## Merge and Jira (closeout)
+
+- 2026-12-19: before the commit, Claude replaced the local path `/Users/<user>/.local/bin/ai-dev` with
+  `~/.local/bin/ai-dev` in `fixtures/ai-dev/v0.7.0/README.md`, its `.es.md` and this file (public
+  repository).
+- 2026-12-19: #12 (`feature/004-state-engine`, head `7f5641b`) opened after the owner's "Sí, súbelo";
+  CI run 50459217456 on `7f5641b` passed (`scripts/ci-gates.sh`, gates G1–G8). The owner merged it
+  into `dev` as `3155ea5`.
+- Jira, 2026-12-19: after "Sí, publícalos", comments on ANP-21 (10063), ANP-16 (10064) and ANP-17
+  (10065). After the merge and "Ya lo fusioné, mueve ANP-21 a Done", ANP-21 moved to Done with a
+  merge comment (10066). ANP-16 and ANP-17 stay open.
+- Owner's approvals in this stretch: "Sí, arréglalo" (fix the T042 finding), "Sí, sigue con la
+  medición en vivo", "Sí, súbelo", "Sí, publícalos", "Ya lo fusioné, mueve ANP-21 a Done" and
+  "Sí, prepara el cierre de la spec 004" and "Sí, ábrelo" (open this closeout pull request).
