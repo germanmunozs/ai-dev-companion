@@ -332,7 +332,7 @@ Spanish (FR-004, FR-010; SC-006).
   open an ai-dev issue.
 - [X] T021 Run `/code-review` on the branch and record the result in `evidence.md`. Fix the findings
   or answer each one.
-- [ ] T022 With the owner's go-ahead:
+- [X] T022 With the owner's go-ahead:
   - commit and push `feature/005-adapter-fixtures`;
   - open a pull request into `dev`;
   - after the merge, comment on ANP-16 and ANP-17 with the evidence, telling the owner. The Python

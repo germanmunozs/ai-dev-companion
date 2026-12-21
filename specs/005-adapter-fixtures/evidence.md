@@ -275,3 +275,16 @@ Added `agent select`, the `{code, value}` reasons of `setup show`, and the meani
 
 **Final run, 2026-12-21, on the reviewed tree**: `scripts/ci-gates.sh` exit 0, G1–G8 passed; 177 and 98
 package tests, app build and app tests with 0 warnings.
+
+### T022 — pull request and Jira
+
+- PR https://github.com/germanmunozs/ai-dev-companion/pull/16 into `dev`, one commit (`0b74c87`). CI passed.
+  The owner merged it on 2026-12-21 (`23803bc`).
+- Jira: evidence comments 10069 on ANP-16 and 10070 on ANP-17. Both tickets stay open for their Python
+  halves.
+- The CI run of the merge on `dev` (50896211586) failed in G3, in spec 002's `LiveUpdaterTests/newTarget`.
+  The test took the number of updates already collected as the boundary, so an update published before the
+  target change but received late counted as published after it. Reproduced with a collector 600 ms late. The
+  boundary is now the second `starting` in the stream; the test passes with the same delay and still fails
+  with an updater that leaks the old process's updates. `scripts/ci-gates.sh` passes. No app or package
+  source changed.
