@@ -9,20 +9,25 @@ without a notch it appears as a black pill at the top center of the screen.
 NEO is a **client** of ai-dev: every piece of information comes from `ai-dev … --format json`. NEO never
 reads or writes ai-dev's files and never changes a feature's state.
 
-## What v0.1.0 does
+## What v0.2.0 does
 
 - **Watches one feature of one project.** You choose both from NEO's menu.
-- **Shows three faces:**
+- **Shows the most urgent of its faces,** told apart by shape and not by color:
   - *Waiting for your review*, when the feature is `implemented`;
-  - *Idle*, in any other workflow state;
+  - *Suggesting*, when `ai-dev workflow next` says the next step is yours, in `draft`, `specified`,
+    `planned` or `tasked`. The menu names the step;
+  - *Unwell*, when a check of `ai-dev doctor` fails. The menu names the check;
+  - *Celebrating*, for 10 seconds, after a person records an approval with `ai-dev workflow approve`;
+  - *Idle*, when nothing needs you;
   - *Unknown*, when the state cannot be read. The menu says why.
 - **Updates live.** It follows `ai-dev watch` (ai-dev v0.4.0 or later), so a change made in the
   terminal shows up within about 2 seconds. When live updates are not available, it checks every
   30 seconds.
 - **Finds ai-dev by itself.** It searches your `PATH`, `~/.local/bin`, `/opt/homebrew/bin` and
   `/usr/local/bin`, and also accepts a path set by hand.
-- **Stays quiet.** It has no Dock icon and never steals focus. Measured idle use is 0.027 % CPU and
-  25 MB of memory ([measurement](docs/measurements/anp-10-idle-macos.md)).
+- **Stays quiet.** It has no Dock icon and never steals focus. Measured idle use with live updates is
+  0.037 % CPU and 26 MB of memory, counting its `ai-dev watch`
+  ([measurement](specs/004-state-engine/evidence.md#t041--idle-measurement-2026-12-19)).
 - **English and Spanish,** following the system language.
 
 ## Requirements
@@ -33,7 +38,7 @@ reads or writes ai-dev's files and never changes a feature's state.
 
 ## Install
 
-1. Download `NEO-0.1.0-macos.dmg` or `NEO-0.1.0-macos.zip` from the
+1. Download `NEO-0.2.0-macos.dmg` or `NEO-0.2.0-macos.zip` from the
    [Releases page](https://github.com/germanmunozs/ai-dev-companion/releases). `SHA256SUMS` lists their
    checksums. To check one:
 
@@ -46,7 +51,7 @@ reads or writes ai-dev's files and never changes a feature's state.
 
 ### First launch
 
-NEO v0.1.0 is not signed with an Apple Developer ID or notarized yet (ANP-29). The first time you open
+NEO v0.2.0 is not signed with an Apple Developer ID or notarized yet (ANP-29). The first time you open
 it, macOS says it cannot verify the developer. To open it anyway:
 
 1. Open NEO once and close the warning macOS shows.
