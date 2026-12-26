@@ -268,7 +268,7 @@ check and what was observed.
 - [X] T051 Measure idle use (SC-007) as quickstart.md §4 says and record it.
 - [X] T052 Check SC-001 to SC-008 and FR-001 to FR-026 against `evidence.md`.
 - [X] T053 Run `/code-review` on the branch. Record each finding and its resolution.
-- [ ] T054 ⚠️ OWNER With the owner's go-ahead: commit, push `feature/006-bubble-panel` and open a pull request into
+- [X] T054 ⚠️ OWNER With the owner's go-ahead: commit, push `feature/006-bubble-panel` and open a pull request into
   `dev`. After the merge, comment on ANP-22 with the evidence, move it to Done, and close its sprint if all its
   tickets are Done, telling the owner. Comment on ANP-13 and ANP-20 what this feature already covers.
 

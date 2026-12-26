@@ -366,3 +366,12 @@ macOS's window log of that process, from 20:23 to 20:26:
 A second try the same day (panel open from 20:27:24 to 20:27:46) had no display change either: macOS saw only the
 MacBook's display. **Deferred by the owner**, who has no access to the monitor now: "dejemos la prueba para después".
 T039 stays open for that one point.
+
+## T054: pull request and Jira (2026-12-26)
+
+- PR https://github.com/germanmunozs/ai-dev-companion/pull/19 into `dev`, one commit (`20c48b7`). CI passed. The owner
+  merged it the same day (`33ecd8a`).
+- Jira: ANP-22 has the evidence (comment 10074) and is Done, at the owner's request. Comments on ANP-13 (10075) and
+  ANP-20 (10076) say what this feature covers and what stays open there.
+- The sprint of ANP-22, Sprint 6, has not started and still has ANP-23 to do, so it stays as it is.
+- **Still open: T039**, a real display change with the panel open, until the owner has the external monitor.
