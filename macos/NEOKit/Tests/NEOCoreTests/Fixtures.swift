@@ -98,6 +98,18 @@ enum Fixtures {
     "next-step-changed", "environment-changed", "approval-abandonment", "next-malformed",
   ]
 
+  /// The whole-project cases (spec 006): `realV070`'s and the hand-written ones.
+  static let realProjectCaseNames = ["project-snapshot", "project-empty", "project-approval-live"]
+  static let syntheticProjectCaseNames = [
+    "project-several", "project-events", "project-unknown-feature-event", "project-malformed-setup",
+    "project-malformed-feature", "project-repeated-id", "project-hostile-text",
+    "project-once-stopped",
+  ]
+
+  static func realWatchV070(_ name: String) throws -> FixtureCase {
+    try load(realV070.appending(path: "watch/\(name)"))
+  }
+
   static func realWatch(_ name: String) throws -> FixtureCase {
     try load(real.appending(path: "watch/\(name)"))
   }
@@ -203,6 +215,23 @@ struct FixturesTests {
     }
     #expect(Fixtures.lines(of: try Fixtures.syntheticWatch("seq-gap")).count == 4)
     #expect(Fixtures.lines(of: try Fixtures.syntheticWatch("usage")).isEmpty)
+  }
+
+  @Test("the whole-project fixtures have every case, and no other (spec 006)")
+  func projectCasesPresent() throws {
+    for (root, names) in [
+      (Fixtures.realV070, Fixtures.realProjectCaseNames),
+      (Fixtures.synthetic, Fixtures.syntheticProjectCaseNames),
+    ] {
+      let found = try Fixtures.caseNames(root, "watch")
+        .filter { $0.hasPrefix("project-") && $0 != "project-gone" }
+      #expect(found == names.sorted())
+      for name in names {
+        let argv = try Fixtures.load(root.appending(path: "watch/\(name)")).argv
+        #expect(Array(argv.prefix(3)) == ["watch", "--format", "json"])
+        #expect(argv.count == 3 || argv[3...] == ["--once"])
+      }
+    }
   }
 
   @Test("a missing fixture directory fails with a clear message")

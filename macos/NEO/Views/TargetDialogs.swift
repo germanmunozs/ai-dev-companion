@@ -23,7 +23,7 @@ struct TargetDialogs: TargetDialogPresenting {
     if let current, !current.isEmpty {
       panel.directoryURL = URL(fileURLWithPath: current, isDirectory: true)
     }
-    let response = whileActive { panel.runModal() }
+    let response = Self.whileActive { panel.runModal() }
     guard response == .OK, let url = panel.url else { return nil }
     return url.path
   }
@@ -41,7 +41,7 @@ struct TargetDialogs: TargetDialogPresenting {
     field.setAccessibilityLabel(text.localized("dialog.feature.title"))
     alert.accessoryView = field
     alert.window.initialFirstResponder = field
-    let response = whileActive { alert.runModal() }
+    let response = Self.whileActive { alert.runModal() }
     guard response == .alertFirstButtonReturn else { return nil }
     return field.stringValue
   }
@@ -60,13 +60,13 @@ struct TargetDialogs: TargetDialogPresenting {
     if let current {
       panel.directoryURL = URL(fileURLWithPath: current).deletingLastPathComponent()
     }
-    let response = whileActive { panel.runModal() }
+    let response = Self.whileActive { panel.runModal() }
     guard response == .OK, let url = panel.url else { return nil }
     return url.path
   }
 
   /// Activates NEO for the dialog, then gives focus back to the app that had it.
-  private func whileActive<Result>(_ body: () -> Result) -> Result {
+  static func whileActive<Result>(_ body: () -> Result) -> Result {
     let previous = NSWorkspace.shared.frontmostApplication
     NSApplication.shared.activate()
     defer {

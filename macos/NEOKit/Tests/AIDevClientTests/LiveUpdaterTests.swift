@@ -13,32 +13,36 @@ struct LiveUpdaterTests {
     let cases: URL
     let registry = ChildProcessRegistry()
     var project: URL { root.appending(path: "project") }
+    var otherProject: URL { root.appending(path: "other project") }
     var bin: URL { root.appending(path: "bin") }
     var log: URL { root.appending(path: "argv.log") }
     var installed: URL { bin.appending(path: "ai-dev") }
 
     init() throws {
       root = try TestSupport.temporaryDirectory("neo-live")
-      cases = try TestSupport.watchCasesDirectory()
+      cases = try TestSupport.temporaryDirectory("neo-live-case")
       try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+      try FileManager.default.createDirectory(at: otherProject, withIntermediateDirectories: true)
       try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
       try FileManager.default.copyItem(at: TestSupport.fake, to: installed)
     }
 
-    func stage(
-      _ name: String, as featureID: String = "implemented", droppingFinalStop: Bool = false
-    )
-      throws
-    {
-      try TestSupport.stageWatchCase(
-        TestSupport.syntheticWatchCases.appending(path: name), as: featureID, in: cases,
-        droppingFinalStop: droppingFinalStop)
+    /// The case every live process of this harness replays.
+    private var watchCase: URL { cases.appending(path: "project") }
+
+    func stage(_ name: String, droppingFinalStop: Bool = false) throws {
+      try stage(
+        TestSupport.syntheticWatchCases.appending(path: name), droppingFinalStop: droppingFinalStop)
     }
 
-    func stageReal(_ name: String, as featureID: String, droppingFinalStop: Bool = false) throws {
+    func stageReal(_ name: String, droppingFinalStop: Bool = false) throws {
+      try stage(
+        TestSupport.realWatchCases.appending(path: name), droppingFinalStop: droppingFinalStop)
+    }
+
+    func stage(_ directory: URL, droppingFinalStop: Bool = false) throws {
       try TestSupport.stageWatchCase(
-        TestSupport.realWatchCases.appending(path: name), as: featureID, in: cases,
-        droppingFinalStop: droppingFinalStop)
+        directory, as: "project", in: cases, droppingFinalStop: droppingFinalStop)
     }
 
     func updater(
@@ -64,8 +68,8 @@ struct LiveUpdaterTests {
         runner: ProcessRunner(timeout: .seconds(5), registry: registry),
         locator: AIDevLocator(searchPath: bin.path, homeDirectory: root.path, fixedDirectories: []),
         environment: TestSupport.fakeEnvironment(
-          versionCase: versionCase, argvLog: log, watchHelpCase: watchHelpCase, watchCases: cases,
-          lineDelay: lineDelay, watchHold: hold))
+          versionCase: versionCase, argvLog: log, watchHelpCase: watchHelpCase,
+          projectWatchCase: watchCase, lineDelay: lineDelay, watchHold: hold))
       return (LiveUpdater(client: client, timing: timing, registry: registry), client)
     }
 
@@ -78,10 +82,6 @@ struct LiveUpdaterTests {
       return copy
     }
 
-    func target(_ id: String) -> ObservationTarget {
-      ObservationTarget(projectPath: project.path, featureID: id)
-    }
-
     var runs: [[String]] { TestSupport.runs(in: log) }
 
     func cleanUp() {
@@ -91,17 +91,22 @@ struct LiveUpdaterTests {
     }
   }
 
-  private func report(_ id: String, _ outcome: WorkflowStateReport.Outcome) -> LiveUpdate {
-    .observation(
-      .queried(
-        featureID: id,
-        FeatureReads(state: .report(WorkflowStateReport(featureID: id, outcome: outcome)))),
-      target: Self.anyProject(id))
+  /// The observation of a project whose only feature is `id`, as `stateOnly` reduces it.
+  private func report(_ id: String, _ state: FeatureState) -> LiveUpdate {
+    Self.reduced([(id, state)])
   }
 
-  /// The target `stateOnly` gives every observation, whose project is a temporary folder.
-  private static func anyProject(_ id: String) -> ObservationTarget {
-    ObservationTarget(projectPath: nil, featureID: id)
+  private static func reduced(_ features: [(String, FeatureState)]) -> LiveUpdate {
+    let project = ProjectSnapshot(
+      features: features.map {
+        ProjectFeature(
+          id: $0.0, state: $0.1,
+          next: NextStepReport(featureID: $0.0, outcome: .featureUnknown))
+      },
+      setup: SetupReport(
+        outcome: .notConfigured, source: .builtIn, agents: [], roles: [], warnings: [], reasons: []),
+      environment: EnvironmentReport(ready: true, checks: []))
+    return .observation(.project(project!), project: "")
   }
 
   private func inUse(_ harness: Harness) -> LiveUpdate {
@@ -109,16 +114,23 @@ struct LiveUpdaterTests {
       AIDevInUse(path: harness.installed.path, version: "v0.5.2", source: .automatic, usable: true))
   }
 
-  /// An update with its observation's `next` and `environment` left out, so spec 002's tests compare
-  /// only the workflow state (spec 004 adds the other two; `raw` keeps them, and the target).
+  /// An update with only the ids and states of its observation, so most tests compare just those;
+  /// `raw` keeps everything.
   private static func stateOnly(_ update: LiveUpdate) -> LiveUpdate {
-    guard case .observation(.queried(let id, let reads), _) = update else { return update }
-    return .observation(
-      .queried(featureID: id, FeatureReads(state: reads.state)), target: anyProject(id))
+    guard case .observation(.project(let project), _) = update else { return update }
+    return reduced(project.features.map { ($0.id, $0.state) })
+  }
+
+  /// The projects published, in order.
+  private func projects(_ updates: [LiveUpdate]) -> [ProjectSnapshot] {
+    updates.compactMap {
+      if case .observation(.project(let project), _) = $0 { return project }
+      return nil
+    }
   }
 
   /// Collects updates, with the time each arrived, until `count` arrived or `limit` passed.
-  /// `updates` and `timed` hold only the workflow state of each observation; `raw` holds all of it.
+  /// `updates` and `timed` hold only the states of each observation; `raw` holds all of it.
   private final class Collector: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [(update: LiveUpdate, at: ContinuousClock.Instant)] = []
@@ -169,10 +181,10 @@ struct LiveUpdaterTests {
   func approvalLive() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("approval-live", as: "implemented", droppingFinalStop: true)
+    try harness.stageReal("approval-live", droppingFinalStop: true)
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait(for: 6)
     // Spec 004 T031: the recorded approval comes just before its observation.
     #expect(
@@ -181,52 +193,33 @@ struct LiveUpdaterTests {
         .mode(.starting),
         report("implemented", .stateReported(.implemented)),
         .mode(.live),
-        .recordedApproval(target: harness.target("implemented")),
+        .recordedApproval(feature: "implemented", project: harness.project.path),
         report("implemented", .stateReported(.approved)),
       ])
-    // No workflow state read while live.
-    #expect(!harness.runs.contains { $0.first == "workflow" })
+    // No read while live.
+    #expect(!harness.runs.contains { $0.contains("--once") })
     await updater.stop()
   }
 
-  @Test("next-step-changed: observations carry the next step and environment (spec 004 T018)")
+  @Test("next-step-changed: observations carry the whole project")
   func nextStepChanged() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stage("next-step-changed", as: "planned")
+    try harness.stage("next-step-changed")
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("planned"))
-    _ = await collector.wait { updates in
-      updates.filter {
-        if case .observation = $0 { return true }
-        return false
-      }.count >= 3
-    }
-    let reads: [FeatureReads] = collector.raw.compactMap {
-      if case .observation(.queried(_, let reads), _) = $0 { return reads }
-      return nil
-    }
-    #expect(reads.count == 3)
+    await updater.setProject(harness.project.path)
+    _ = await collector.wait { projects($0).count >= 4 }
+    let planned = projects(collector.raw).map { $0.feature("planned") }
     #expect(
-      reads.first?.next
-        == .report(
-          NextStepReport(
-            featureID: "planned", outcome: .stepRecommended(state: .specified, activity: "plan"))))
+      planned.map { $0?.state } == [
+        .stateReported(.specified), .stateReported(.planned), .stateReported(.planned),
+        .stateReported(.planned),
+      ])
     #expect(
-      reads.last?.next
-        == .report(
-          NextStepReport(
-            featureID: "planned", outcome: .stepRecommended(state: .planned, activity: "tasks"))))
-    #expect(
-      reads.last?.state
-        == .report(WorkflowStateReport(featureID: "planned", outcome: .stateReported(.planned))))
-    guard case .report(let environment) = reads.last?.environment else {
-      Issue.record("no environment")
-      await updater.stop()
-      return
-    }
-    #expect(environment.ready)
+      planned.first??.next.outcome == .stepRecommended(state: .specified, activity: "plan"))
+    #expect(planned.last??.next.outcome == .stepRecommended(state: .planned, activity: "tasks"))
+    #expect(projects(collector.raw).last?.environment.ready == true)
     await updater.stop()
   }
 
@@ -234,20 +227,15 @@ struct LiveUpdaterTests {
   func environmentChanged() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stage("environment-changed", as: "approved")
+    try harness.stage("environment-changed")
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("approved"))
-    let observations: ([LiveUpdate]) -> [ObservationResult] = { updates in
-      updates.compactMap {
-        if case .observation(let observation, _) = $0 { return observation }
-        return nil
-      }
-    }
-    _ = await collector.wait { observations($0).count >= 3 }
+    await updater.setProject(harness.project.path)
+    _ = await collector.wait { projects($0).count >= 3 }
     let now = ContinuousClock.now
-    let states = observations(collector.raw).map {
-      StateEngine.status(for: EngineInputs(observation: $0, now: now))
+    let states = projects(collector.raw).map {
+      StateEngine.status(
+        for: EngineInputs(observation: .project($0), chosenFeature: "approved", now: now))
     }
     #expect(states.map(\.state) == [.idle, .unwell, .idle])
     #expect(states.dropFirst().first?.detail == .unwell(checkName: "Git"))
@@ -255,10 +243,10 @@ struct LiveUpdaterTests {
   }
 
   /// The `.recordedApproval` updates and the observation right after each.
-  private func approvals(in updates: [LiveUpdate]) -> [(ObservationTarget, LiveUpdate?)] {
+  private func approvals(in updates: [LiveUpdate]) -> [(String, LiveUpdate?)] {
     updates.enumerated().compactMap { index, update in
-      guard case .recordedApproval(let target) = update else { return nil }
-      return (target, updates.indices.contains(index + 1) ? updates[index + 1] : nil)
+      guard case .recordedApproval(let feature, _) = update else { return nil }
+      return (feature, updates.indices.contains(index + 1) ? updates[index + 1] : nil)
     }
   }
 
@@ -267,14 +255,14 @@ struct LiveUpdaterTests {
   func recordedApproval() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("approval-live", as: "implemented", droppingFinalStop: true)
+    try harness.stageReal("approval-live", droppingFinalStop: true)
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait { !approvals(in: $0).isEmpty && $0.count >= 7 }
     let found = approvals(in: updates)
     #expect(found.count == 1)
-    #expect(found.first?.0 == harness.target("implemented"))
+    #expect(found.first?.0 == "implemented")
     #expect(found.first?.1 == report("implemented", .stateReported(.approved)))
     await updater.stop()
   }
@@ -288,7 +276,7 @@ struct LiveUpdaterTests {
     try harness.stage(name, droppingFinalStop: true)
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait { updates in
       updates.filter {
         if case .observation = $0 { return true }
@@ -313,7 +301,7 @@ struct LiveUpdaterTests {
     let updater = harness.updater(lineDelay: "1")
     let collector = Collector(updater.updates)
     let begun = ContinuousClock.now
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait(for: 5)
     let observations = collector.timed.filter {
       if case .observation = $0.update { return true }
@@ -329,73 +317,60 @@ struct LiveUpdaterTests {
     await updater.stop()
   }
 
-  @Test("other-feature publishes only the snapshot observation")
-  func otherFeature() async throws {
-    let harness = try Harness()
-    defer { harness.cleanUp() }
-    try harness.stage("other-feature")
-    let updater = harness.updater()
-    let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
-    _ = await collector.wait(for: 4)
-    try? await Task.sleep(for: .milliseconds(500))
-    let observations = collector.updates.filter {
-      if case .observation = $0 { return true }
-      return false
-    }
-    #expect(observations == [report("implemented", .stateReported(.implemented))])
-    await updater.stop()
-  }
-
-  @Test("the live argv is watch --format json --feature <id>, also for --help")
+  @Test("one process watches the whole project, with exactly watch --format json")
   func liveArgv() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("snapshot-option-like-id", as: "--help")
+    try harness.stage(TestSupport.projectSnapshot)
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("--help"))
-    let updates = await collector.wait(for: 4)
-    #expect(updates.contains(report("--help", .featureUnknown)))
-    #expect(harness.runs.contains(["watch", "--format", "json", "--feature", "--help"]))
+    await updater.setProject(harness.project.path)
+    _ = await collector.wait { $0.contains(.mode(.live)) }
+    #expect(projects(collector.raw) == [try TestSupport.project(TestSupport.projectSnapshot)])
+    #expect(
+      harness.runs.filter { $0.first == "watch" && $0 != ["watch", "--help"] } == [Self.argv])
+    #expect(harness.registry.identifiers.count == 1)
     await updater.stop()
   }
 
-  @Test("a new target stops the first process; nothing of the old one is published after the call")
-  func newTarget() async throws {
+  private static let argv = ["watch", "--format", "json"]
+
+  @Test("a new project stops the first process; nothing of the old one is published after the call")
+  func newProject() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stage("approval-without-gate")
-    try harness.stage("other-feature", as: "planned")
+    try harness.stageReal("approval-live", droppingFinalStop: true)
     let updater = harness.updater(lineDelay: "0.5")
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
-    _ = await collector.wait { $0.contains(report("implemented", .stateReported(.implemented))) }
+    let (first, second) = (harness.project.path, harness.otherProject.path)
+    await updater.setProject(first)
+    _ = await collector.wait { !projects($0).isEmpty }
     let firstPIDs = harness.registry.identifiers
-    await updater.setTarget(harness.target("planned"))
-    _ = await collector.wait { $0.contains(report("planned", .featureUnknown)) }
-    try? await Task.sleep(for: .seconds(1))
+    await updater.setProject(second)
+    _ = await collector.wait { updates in
+      guard let start = updates.lastIndex(of: .mode(.starting)), start > 2 else { return false }
+      return approvals(in: Array(updates[start...])).count == 1
+    }
+    try? await Task.sleep(for: .milliseconds(300))
     // The boundary is the second `starting`, published before the call returns. The number of updates
     // collected at that moment is not one: on a slow runner the collector is behind the stream, and
     // updates published before the call are still on their way (CI flake on dev after PR #16).
-    let updates = collector.updates
+    let updates = collector.raw
     let starts = updates.indices.filter { updates[$0] == .mode(.starting) }
     try #require(starts.count == 2)
-    let later = updates[starts[1]...]
-    #expect(
-      !later.contains {
-        if case .observation(.queried(let id, _), _) = $0 { return id == "implemented" }
-        return false
-      })
     #expect(firstPIDs.allSatisfy { !isRunning($0) })
-    // Each observation carries the target its process was started for, so a late one can be told
-    // apart, also when only the project differs.
-    let targets = collector.raw.compactMap { update -> ObservationTarget? in
-      if case .observation(_, let target) = update { return target }
-      return nil
+    // Each observation and approval carries the project its process was started for.
+    func owners(_ updates: ArraySlice<LiveUpdate>) -> Set<String> {
+      Set(
+        updates.compactMap {
+          switch $0 {
+          case .observation(_, let project), .recordedApproval(_, let project): project
+          default: nil
+          }
+        })
     }
-    #expect(targets.first == harness.target("implemented"))
-    #expect(targets.last == harness.target("planned"))
+    #expect(owners(updates[..<starts[1]]) == [first])
+    #expect(owners(updates[starts[1]...]) == [second])
     await updater.stop()
   }
 
@@ -406,7 +381,7 @@ struct LiveUpdaterTests {
     try harness.stage("approval-without-gate")
     let updater = harness.updater()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait { $0.contains(.mode(.live)) }
     let pids = harness.registry.identifiers
     #expect(pids.count == 1)
@@ -431,7 +406,7 @@ struct LiveUpdaterTests {
     try Data("2\n".utf8).write(to: helpCase.appending(path: "exit"))
     let updater = harness.updater(watchHelpCase: helpCase)
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait { $0.contains(.mode(.unsupported)) }
     #expect(updates.contains(.mode(.unsupported)))
     try? await Task.sleep(for: .milliseconds(300))
@@ -446,10 +421,10 @@ struct LiveUpdaterTests {
     let updater = harness.updater(
       versionCase: TestSupport.synthetic.appending(path: "version-too-old"))
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait { $0.contains(.mode(.off)) }
     #expect(updates.contains(.mode(.off)))
-    await updater.setTarget(ObservationTarget(projectPath: nil, featureID: nil))
+    await updater.setProject(nil)
     try? await Task.sleep(for: .milliseconds(300))
     #expect(collector.updates.filter { $0 == .mode(.off) }.count == 2)
     #expect(!harness.runs.contains { $0.starts(with: ["watch", "--format"]) })
@@ -495,7 +470,7 @@ struct LiveUpdaterTests {
   private func observationsAreReports(_ updates: [LiveUpdate]) -> Bool {
     updates.allSatisfy {
       guard case .observation(let observation, _) = $0 else { return true }
-      if case .queried(_, let reads) = observation, case .report = reads.state { return true }
+      if case .project = observation { return true }
       return false
     }
   }
@@ -508,12 +483,12 @@ struct LiveUpdaterTests {
     let harness = try Harness()
     defer { harness.cleanUp() }
     if let name { try harness.stage(name) }
-    if let real { try harness.stageReal(real, as: "implemented") }
-    if let output { try TestSupport.writeWatchCase(output, as: "implemented", in: harness.cases) }
+    if let real { try harness.stageReal(real) }
+    if let output { try TestSupport.writeWatchCase(output, as: "project", in: harness.cases) }
     let updater = harness.updater(hold: hold, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
     let begun = ContinuousClock.now
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait(within: .seconds(10)) {
       $0.filter { self.isRestarting($0) }.count >= 3
         && $0.filter { $0 == .mode(.starting) }.count >= 4
@@ -532,13 +507,16 @@ struct LiveUpdaterTests {
     #expect(observationsAreReports(updates), "\(label)")
     // `starting` is published just before a process logs its argv, so the last one may not show.
     #expect(
-      harness.runs.filter { $0 == ["watch", "--format", "json", "--feature", "implemented"] }.count
+      harness.runs.filter { $0 == Self.argv }.count
         >= 3, "\(label)")
   }
 
   @Test(
     "an ending that is a failure restarts after a growing backoff",
-    arguments: ["other-feature", "not-json", "other-schema", "no-snapshot-first", "internal-error"])
+    arguments: [
+      "other-feature", "project-unknown-feature-event", "not-json", "other-schema",
+      "no-snapshot-first", "internal-error",
+    ])
   func restartsAfterFailure(name: String) async throws {
     try await expectRestarts(synthetic: name)
   }
@@ -565,7 +543,7 @@ struct LiveUpdaterTests {
     try harness.stage("watch-unavailable")
     let updater = harness.updater(hold: false, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let unavailable = LiveUpdate.mode(
       .unavailable(
         detail: "inotify watch limit reached (fs.inotify.max_user_watches)",
@@ -577,7 +555,7 @@ struct LiveUpdaterTests {
     #expect(!updates.contains { if case .observation = $0 { return true } else { return false } })
   }
 
-  @Test("project_gone is not retried until retryNow or setTarget")
+  @Test("project_gone is not retried until retryNow or setProject")
   func projectGone() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
@@ -585,7 +563,7 @@ struct LiveUpdaterTests {
     let updater = harness.updater(hold: false, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
     let gone = LiveUpdate.mode(.notRetried(.projectGone))
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait { $0.contains(gone) }
     let starts = { collector.updates.filter { $0 == .mode(.starting) }.count }
     #expect(starts() == 1)
@@ -595,20 +573,21 @@ struct LiveUpdaterTests {
     await updater.retryNow()
     _ = await collector.wait { $0.filter { $0 == gone }.count >= 2 }
     #expect(starts() == 2)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait { $0.filter { $0 == gone }.count >= 3 }
     #expect(starts() == 3)
     await updater.stop()
   }
 
-  @Test("exit 2 with no line (an id ai-dev rejects) is not retried until retryNow")
+  @Test("exit 2 with no line (a usage error) is not retried until retryNow")
   func rejected() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
+    try harness.stage("usage")
     let updater = harness.updater(hold: false, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
     let rejected = LiveUpdate.mode(.notRetried(.rejected))
-    await updater.setTarget(harness.target(".."))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait { $0.contains(rejected) }
     #expect(collector.updates.contains(rejected))
     try? await Task.sleep(for: .seconds(1))
@@ -616,7 +595,7 @@ struct LiveUpdaterTests {
     await updater.retryNow()
     _ = await collector.wait { $0.filter { $0 == rejected }.count >= 2 }
     #expect(collector.updates.filter { $0 == .mode(.starting) }.count == 2)
-    #expect(harness.runs.contains(["watch", "--format", "json", "--feature", ".."]))
+    #expect(harness.runs.contains(Self.argv))
     await updater.stop()
   }
 
@@ -624,11 +603,11 @@ struct LiveUpdaterTests {
   func stall() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("snapshot-implemented", as: "implemented")
+    try harness.stageReal("snapshot-implemented")
     let updater = harness.updater(hold: true, timing: Self.failureTiming(stall: .milliseconds(400)))
     let collector = Collector(updater.updates)
     let begun = ContinuousClock.now
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait { $0.filter { self.isRestarting($0) }.count >= 2 }
     await updater.stop()
     #expect(updates.compactMap { attempt($0) }.prefix(2) == [1, 2])
@@ -648,12 +627,12 @@ struct LiveUpdaterTests {
   func resetAfterLongSession() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("snapshot-implemented", as: "implemented")
+    try harness.stageReal("snapshot-implemented")
     let updater = harness.updater(
       hold: true,
       timing: Self.failureTiming(stall: .milliseconds(500), resetAfter: .milliseconds(300)))
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait { $0.filter { self.isRestarting($0) }.count >= 3 }
     await updater.stop()
     #expect(updates.compactMap { attempt($0) }.prefix(3) == [1, 1, 1])
@@ -666,7 +645,7 @@ struct LiveUpdaterTests {
     try harness.stage("seq-gap")
     let updater = harness.updater(lineDelay: "0.3", hold: true, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     let updates = await collector.wait(within: .seconds(5)) {
       $0.contains { self.isRestarting($0) }
     }
@@ -689,7 +668,7 @@ struct LiveUpdaterTests {
       let updater = harness.updater(lineDelay: "0.3", hold: true, timing: Self.failureTiming())
       let collector = Collector(updater.updates)
       let begun = ContinuousClock.now
-      await updater.setTarget(harness.target("implemented"))
+      await updater.setProject(harness.project.path)
       let expected: [LiveUpdate] =
         name == "seq-gap"
         ? [
@@ -728,10 +707,10 @@ struct LiveUpdaterTests {
   func aiDevChangedRestarts() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("approval-live", as: "implemented", droppingFinalStop: true)
+    try harness.stageReal("approval-live", droppingFinalStop: true)
     let (updater, client) = harness.updaterAndClient()
     let collector = Collector(updater.updates)
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait { $0.contains(.mode(.live)) }
     let firstPIDs = harness.registry.identifiers
     #expect(!firstPIDs.isEmpty)
@@ -752,7 +731,7 @@ struct LiveUpdaterTests {
     #expect(later.contains(.mode(.live)))
     #expect(firstPIDs.allSatisfy { !isRunning($0) })
     #expect(
-      harness.runs.filter { $0 == ["watch", "--format", "json", "--feature", "implemented"] }
+      harness.runs.filter { $0 == Self.argv }
         .count == 2)
     await updater.stop()
   }
@@ -765,7 +744,7 @@ struct LiveUpdaterTests {
     let (updater, client) = harness.updaterAndClient(hold: false, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
     let gone = LiveUpdate.mode(.notRetried(.projectGone))
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     _ = await collector.wait { $0.contains(gone) }
     await client.setManualPath(try harness.manualCopy().path)
     await updater.aiDevChanged()
@@ -776,26 +755,25 @@ struct LiveUpdaterTests {
 
   // MARK: Code review G9 (2026-12-07)
 
-  @Test("overlapping target changes and retries leave exactly one live process (G9 finding 1)")
+  @Test("overlapping project changes and retries leave exactly one live process (G9 finding 1)")
   func overlappingRestarts() async throws {
     let harness = try Harness()
     defer { harness.cleanUp() }
-    try harness.stageReal("approval-live", as: "implemented", droppingFinalStop: true)
-    try harness.stageReal("approval-live", as: "planned", droppingFinalStop: true)
+    try harness.stageReal("approval-live", droppingFinalStop: true)
     let updater = harness.updater()
     let collector = Collector(updater.updates)
     await withTaskGroup(of: Void.self) { group in
       for index in 0..<30 {
         group.addTask {
           switch index % 3 {
-          case 0: await updater.setTarget(harness.target("implemented"))
-          case 1: await updater.setTarget(harness.target("planned"))
+          case 0: await updater.setProject(harness.project.path)
+          case 1: await updater.setProject(harness.otherProject.path)
           default: await updater.retryNow()
           }
         }
       }
     }
-    await updater.setTarget(harness.target("implemented"))
+    await updater.setProject(harness.project.path)
     // The last process is live once a `live` follows the last `starting`; its snapshot observation
     // may come after it, so `last == live` alone could wait the full 10 s.
     _ = await collector.wait {

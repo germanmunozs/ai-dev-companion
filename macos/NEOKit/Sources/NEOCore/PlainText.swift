@@ -19,6 +19,23 @@ public enum PlainText {
     return String(result)
   }
 
+  /// ai-dev's text of several lines (spec 006 research P10): line breaks and spaces stay, and every other
+  /// character `singleLine` replaces becomes a space.
+  public static func multiline(_ text: String) -> String {
+    var result = String.UnicodeScalarView()
+    // A Swift character: "\r\n" is one, so it stays one line break.
+    for character in text {
+      if character == "\r\n" || character == "\n" {
+        result.append("\n")
+        continue
+      }
+      for scalar in character.unicodeScalars {
+        result.append(needsReplacement(scalar) ? " " : scalar)
+      }
+    }
+    return String(result)
+  }
+
   /// `text` cut to at most `limit` characters (grapheme clusters, not bytes), ending with "…" when
   /// cut.
   public static func truncated(_ text: String, to limit: Int) -> String {

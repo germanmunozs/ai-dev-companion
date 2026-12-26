@@ -6,13 +6,14 @@ import Observation
 /// research W6). Polls run at launch, every 30 s while not live, on wake, after the project or feature
 /// changes, and on "Refresh Now". Requests during a poll set a pending flag that triggers exactly one
 /// more poll when it ends, so two never overlap. A live observation is published at once; a poll that
-/// started before it is discarded when it ends. Results of a target that is no longer the current one,
-/// live or polled, are ignored.
+/// started before it is discarded when it ends. Results of a project that is no longer the current one,
+/// live or polled, are ignored. The chosen feature is not part of the observation: choosing another one
+/// re-runs the engine on what is known (spec 006 research P3).
 ///
 /// Spec 003 research M1: what it knows is one observable `snapshot`; everything else is bookkeeping.
 ///
 /// Spec 004 research E7 and E8: it owns time for the engine. It records the instant of a recorded
-/// approval of the current target, passes the clock to every engine run, and keeps one wake at a time
+/// approval in the current project, passes the clock to every engine run, and keeps one wake at a time
 /// for the end of an active moment (`changesAt`), which re-runs the engine on the last observation.
 @MainActor
 @Observable
@@ -34,6 +35,8 @@ final class StatusRefresher {
   @ObservationIgnored let pollInterval: Duration
   @ObservationIgnored private var running: Task<Void, Never>?
   @ObservationIgnored private var pending = false
+  /// Another feature was chosen and no poll has started since.
+  @ObservationIgnored private var featureChanged = false
   @ObservationIgnored private var timer: Task<Void, Never>?
   @ObservationIgnored private var liveConsumer: Task<Void, Never>?
   @ObservationIgnored private var eventsConsumer: Task<Void, Never>?
@@ -41,10 +44,11 @@ final class StatusRefresher {
   @ObservationIgnored private var liveObservations = 0
   @ObservationIgnored private let now: Now
   @ObservationIgnored private let sleep: Sleep
-  /// The last published observation, re-run by the moment wake.
+  /// The last published observation, re-run by the moment wake and by a new chosen feature; nil after a
+  /// change of project.
   @ObservationIgnored private var lastObservation: ObservationResult?
-  /// The last recorded approval of the current target; cleared when the target changes.
-  @ObservationIgnored private var approvedAt: ContinuousClock.Instant?
+  /// The last recorded approval in the current project; cleared when the project changes.
+  @ObservationIgnored private var approval: RecordedApproval?
   /// The single wake for the end of an active moment (FR-011).
   @ObservationIgnored private var momentWake: Task<Void, Never>?
 
@@ -78,8 +82,8 @@ final class StatusRefresher {
     guard timer == nil else { return }
     startLive()
     if let live {
-      let target = settings.target
-      Task { await live.setTarget(target) }
+      let project = settings.target.chosenProject
+      Task { await live.setProject(project) }
     }
     timer = Task { [weak self, pollInterval] in
       while !Task.isCancelled {
@@ -150,16 +154,29 @@ final class StatusRefresher {
     }
   }
 
-  /// Saves the choice in NEO's preferences, restarts live updates for it and requests one poll.
+  /// Saves the choice in NEO's preferences and requests one poll. Another project restarts live updates
+  /// and forgets what was known; another feature only re-runs the engine (spec 006 FR-003).
   func updateTarget(projectPath: String, featureID: String) {
+    let previous = settings.target
     settings.setProjectPath(projectPath)
     settings.setFeatureID(featureID)
-    snapshot.target = settings.target
-    // An approval belongs to the target it was recorded for (spec 004 data-model.md).
-    approvedAt = nil
-    if let live {
-      let target = settings.target
-      Task { await live.setTarget(target) }
+    let target = settings.target
+    var next = snapshot
+    next.target = target
+    if target.chosenProject != previous.chosenProject {
+      next.project = nil
+      next.isObserved = false
+    }
+    snapshot = next
+    if target.chosenProject != previous.chosenProject {
+      approval = nil
+      lastObservation = nil
+      if let live {
+        Task { await live.setProject(target.chosenProject) }
+      }
+    } else if target.chosenFeature != previous.chosenFeature {
+      featureChanged = true
+      if let lastObservation { evaluate(lastObservation) }
     }
     requestRefresh()
   }
@@ -186,24 +203,23 @@ final class StatusRefresher {
 
   private func apply(_ update: LiveUpdate) {
     switch update {
-    case .observation(let observation, let target):
-      // Only the current target's: one yielded by the old process before a target change can arrive
-      // after it. It must not count either, or the new target's first poll would be discarded.
-      guard target == settings.target else {
-        Log.app.info("Live observation of another target ignored")
+    case .observation(let observation, let project):
+      // Only the current project's: one yielded by the old process before a change can arrive after
+      // it. It must not count either, or the new project's first poll would be discarded.
+      guard project == settings.target.chosenProject else {
+        Log.app.info("Live observation of another project ignored")
         return
       }
       liveObservations += 1
       evaluate(observation)
-    case .recordedApproval(let target):
-      // Only the current target's, project and feature: one yielded by the old process before a
-      // target change can arrive after it (code review). The observation that follows publishes it
-      // (research E8).
-      guard target == settings.target else {
-        Log.app.info("Recorded approval of another feature ignored")
+    case .recordedApproval(let feature, let project):
+      // Of any feature of the current project (spec 006 FR-004). The observation that follows
+      // publishes it (spec 004 research E8).
+      guard project == settings.target.chosenProject else {
+        Log.app.info("Recorded approval of another project ignored")
         return
       }
-      approvedAt = now()
+      approval = RecordedApproval(feature: feature, at: now())
     case .mode(let newMode):
       Log.app.info("Update mode \(String(describing: newMode), privacy: .private)")
       let leftLive = snapshot.mode == .live && newMode != .live
@@ -222,16 +238,19 @@ final class StatusRefresher {
       // The target is read when the poll starts.
       let liveCount = liveObservations
       let target = settings.target
+      let isAfterFeatureChange = featureChanged
+      featureChanged = false
       let observation = await observe(target)
-      if target != settings.target {
-        // The target changed while it ran; `updateTarget` requested the poll of the new one.
-        Log.app.info("Poll discarded: the target changed while it ran")
+      if target.chosenProject != settings.target.chosenProject {
+        // The project changed while it ran; `updateTarget` requested the poll of the new one.
+        Log.app.info("Poll discarded: the project changed while it ran")
       } else if liveObservations == liveCount {
         evaluate(observation)
         // Only a published poll acts on live updates: a discarded one is older than the live state
         // (code review G9).
-        retryLiveIfReportReturned(observation)
+        retryLiveIfProjectReturned(observation)
         restartLiveIfAIDevUnusable(observation)
+        if isAfterFeatureChange { restartLiveIfUnread(observation) }
       } else {
         Log.app.info("Poll discarded: a live observation arrived while it ran")
       }
@@ -239,17 +258,15 @@ final class StatusRefresher {
     running = nil
   }
 
-  /// FR-010: while live updates are off or stopped by `project_gone`, a poll that returns a valid
-  /// report (the folder is back, ai-dev answers again) retries them once. A failed poll never does,
-  /// and nor does any poll after a usage error: `workflow state` can accept an id `watch` rejects
-  /// (`..`), so an id ai-dev rejects is not restarted every 30 s (owner's decision of 2026-12-07).
-  private func retryLiveIfReportReturned(_ observation: ObservationResult) {
-    guard let live, case .queried(_, let reads) = observation, case .report = reads.state else {
-      return
-    }
+  /// FR-010: while live updates are off or stopped by `project_gone`, a poll that returns the
+  /// project (the folder is back, ai-dev answers again) retries them once. A failed poll never does,
+  /// and nor does any poll after a usage error: that ai-dev is not restarted every 30 s (owner's
+  /// decision of 2026-12-07).
+  private func retryLiveIfProjectReturned(_ observation: ObservationResult) {
+    guard let live, case .project = observation else { return }
     switch snapshot.mode {
     case .off, .notRetried(.projectGone):
-      Log.app.info("A poll returned a report; retrying live updates")
+      Log.app.info("A poll returned the project; retrying live updates")
       Task { await live.retryNow() }
     default:
       break
@@ -275,19 +292,37 @@ final class StatusRefresher {
     }
   }
 
-  /// Runs the engine on `observation` with the clock and the approval instant, publishes the status
-  /// and reschedules the moment wake.
+  /// The read after choosing another feature failed while live. Nothing polls again until the next event,
+  /// so the failure would hide a project NEO knew: live updates restart, as every change of feature did
+  /// before spec 006, and give the project or fail too.
+  private func restartLiveIfUnread(_ observation: ObservationResult) {
+    guard let live, snapshot.mode == .live else { return }
+    switch observation {
+    case .projectFailed, .projectUnreadable:
+      Log.app.info("The read after a change of feature failed; restarting live updates")
+      Task { await live.setProject(settings.target.chosenProject) }
+    default:
+      break
+    }
+  }
+
+  /// Runs the engine on `observation` with the chosen feature, the clock and the approval, publishes
+  /// the status with the project, and reschedules the moment wake.
   private func evaluate(_ observation: ObservationResult) {
     lastObservation = observation
     let status = StateEngine.status(for: engineInputs(for: observation))
-    publish(status)
+    var project: ProjectSnapshot?
+    if case .project(let read) = observation { project = read }
+    publish(status, project)
     scheduleMomentWake(at: status.changesAt)
   }
 
   /// The engine's inputs for `observation`. `agentRun` is always `.none`: the app launches no agent
   /// until ANP-24 (spec 004 FR-008). Internal for tests.
   func engineInputs(for observation: ObservationResult) -> EngineInputs {
-    EngineInputs(observation: observation, approvedAt: approvedAt, agentRun: .none, now: now())
+    EngineInputs(
+      observation: observation, chosenFeature: settings.target.chosenFeature, approval: approval,
+      agentRun: .none, now: now())
   }
 
   /// One wake at a time: cancels the previous one, and sleeps until `instant` if there is one.
@@ -314,13 +349,15 @@ final class StatusRefresher {
     evaluate(lastObservation)
   }
 
-  private func publish(_ newStatus: NEOStatus) {
+  private func publish(_ newStatus: NEOStatus, _ project: ProjectSnapshot?) {
     Log.app.info(
       "Status \(String(describing: newStatus.state), privacy: .public) for \(newStatus.featureID ?? "-", privacy: .private), reason \(newStatus.reason.map { String(describing: $0) } ?? "-", privacy: .private)"
     )
     // One assignment, so each publish is one change, an equal status included (research M14).
     var next = snapshot
     next.status = newStatus
+    next.project = project
+    next.isObserved = true
     next.publishCount += 1
     snapshot = next
   }

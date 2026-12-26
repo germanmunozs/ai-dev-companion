@@ -10,9 +10,14 @@ final class NotchWindowController {
   private let hostingView: NEOHostingView
   private var placementLoop: ObservationLoop?
 
-  init(viewModel: NEOViewModel, menuViewModel: MenuViewModel) {
+  init(
+    viewModel: NEOViewModel, menuViewModel: MenuViewModel, bubbleViewModel: BubbleViewModel,
+    panelViewModel: PanelViewModel
+  ) {
     hostingView = NEOHostingView(rootView: NEOFaceView(model: viewModel))
     hostingView.menuViewModel = menuViewModel
+    hostingView.bubbleViewModel = bubbleViewModel
+    hostingView.panelViewModel = panelViewModel
     // The window's size comes from the placement, never from the SwiftUI content.
     hostingView.sizingOptions = []
     panel.contentView = hostingView

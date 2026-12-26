@@ -8,6 +8,7 @@
 #   A3  Views/ imports no AIDevClient
 #   A4  Views/ names no Model service type
 #   A5  NEOKit/Sources/NEOCore/ imports only Foundation
+#   A6  only Views/PanelHotKey.swift imports Carbon (spec 006 research P9, CLAUDE.md rule 8)
 #
 # Usage: scripts/check-architecture.sh [ROOT]   (ROOT defaults to the repository)
 # Exit: 0 no violations, 1 at least one violation, 2 usage error or no ROOT/macos/NEO.
@@ -74,7 +75,7 @@ done
 
 # A3, A4: views reach the Model only through ViewModels.
 client_import="$(import_pattern 'AIDevClient')"
-model_types='(^|[^A-Za-z0-9_])(StatusRefresher|ObservationSettings|ObservationPreferences|LiveUpdater|LiveUpdating)([^A-Za-z0-9_]|$)'
+model_types='(^|[^A-Za-z0-9_])(StatusRefresher|ObservationSettings|ObservationPreferences|LiveUpdater|LiveUpdating|ShortcutSettings|ShortcutPreferences|GuideReader)([^A-Za-z0-9_]|$)'
 if [ -d "$app/Views" ]; then
 	while IFS= read -r file; do
 		while IFS=: read -r line _; do
@@ -98,6 +99,15 @@ if [ -d "$core" ]; then
 		done < <(matches "$any_import" "$file")
 	done < <(swift_files "$core")
 fi
+
+# A6: the global hot key is the only use of Carbon.
+carbon_import="$(import_pattern 'Carbon')"
+while IFS= read -r file; do
+	[ "$file" = "$app/Views/PanelHotKey.swift" ] && continue
+	while IFS=: read -r line _; do
+		report "$file" "$line" A6 "only Views/PanelHotKey.swift may import Carbon"
+	done < <(matches "$carbon_import" "$file")
+done < <(swift_files "$root/macos")
 
 if [ "$violations" -ne 0 ]; then
 	exit 1

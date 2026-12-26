@@ -28,9 +28,8 @@ struct NEOViewModelTests {
       NEOStatus(
         state: .suggesting, featureID: "004-login", workflowState: "planned",
         detail: .suggesting(activity: "tasks")),
-      NEOStatus(
-        state: .unwell, featureID: "004-login", workflowState: "approved",
-        detail: .unwell(checkName: "Git")),
+      NEOStatus(state: .unwell, detail: .unwell(checkName: "Git")),
+      NEOStatus(state: .idle),
       NEOStatus(state: .celebrating, featureID: "004-login", workflowState: "approved"),
       NEOStatus(
         state: .awaitingReview, featureID: String(repeating: "z", count: 80),
@@ -41,7 +40,7 @@ struct NEOViewModelTests {
       .manualAIDevUnusable(path: "/opt/tools/ai-dev"), .aiDevTooOld(found: "v0.3.0"),
       .aiDevVersionUnreadable, .featureUnknown(id: "004-login"), .stateInvalid(id: "004-login"),
       .aiDevFailed(exitCode: 2), .aiDevFailed(exitCode: -1), .unreadableOutput, .timedOut,
-      .nextStepUnreadable, .environmentUnreadable,
+      .projectUnreadable(detail: "d"), .projectUnreadable(detail: nil),
     ].map { NEOStatus(state: .unknown, featureID: "004-login", reason: $0) }
 
   private static let modes: [UpdateMode] = [

@@ -1,7 +1,7 @@
-/// How NEO learns about changes of the observed feature (spec 002 data-model.md, research W11). The
+/// How NEO learns about changes of the project (spec 002 data-model.md, research W11). The
 /// app maps each mode to one localized menu line; `NEOCore` holds no user-facing text.
 public enum UpdateMode: Sendable, Equatable {
-  /// Nothing to watch: no target chosen, or the ai-dev in use cannot be used.
+  /// Nothing to watch: no project chosen, or the ai-dev in use cannot be used.
   case off
   /// A live process is being prepared or started.
   case starting
@@ -13,16 +13,16 @@ public enum UpdateMode: Sendable, Equatable {
   case unavailable(detail: String?, remedy: String?)
   /// The ai-dev in use failed the `watch --help` probe.
   case unsupported
-  /// The live process is not retried for this target until it changes, the ai-dev in use changes,
+  /// The live process is not retried for this project until another is chosen, the ai-dev in use changes,
   /// the Mac wakes, or, after `projectGone` only, a poll returns a valid report.
   case notRetried(NotRetriedCause)
 }
 
-/// Why live updates are not retried for the current target (spec 002 FR-010).
+/// Why live updates are not retried for the current project (spec 002 FR-010).
 public enum NotRetriedCause: Sendable, Equatable {
   /// ai-dev reported `watch_stopped` with `project_gone`.
   case projectGone
-  /// ai-dev exited with code 2 before any event (a usage error, such as an id it rejects).
+  /// ai-dev exited with code 2 before any event (a usage error).
   case rejected
 }
 

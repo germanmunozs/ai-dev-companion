@@ -50,8 +50,24 @@ public struct AIDevLocator: Sendable {
     let fromPath = (searchPath ?? "").split(separator: ":", omittingEmptySubsequences: true)
       .map(String.init)
       .filter { $0.hasPrefix("/") }
-    let home = (homeDirectory as NSString).appendingPathComponent(".local/bin")
-    return fromPath + [home] + fixedDirectories
+    return fromPath + knownDirectories
+  }
+
+  /// Where programs are usually installed, besides `PATH`.
+  private var knownDirectories: [String] {
+    [(homeDirectory as NSString).appendingPathComponent(".local/bin")] + fixedDirectories
+  }
+
+  /// `environment` for ai-dev's processes, with the known folders added to the end of `PATH` (spec 006,
+  /// owner's decision of 2026-12-22). ai-dev looks for the agents and Spec Kit in `PATH`, and an app opened
+  /// from Finder does not get the terminal's. Last, so they never hide a program `PATH` already gives.
+  func childEnvironment(from environment: [String: String]) -> [String: String] {
+    var path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
+    if path.isEmpty { path = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] }
+    path += knownDirectories.filter { !path.contains($0) }
+    var child = environment
+    child["PATH"] = path.joined(separator: ":")
+    return child
   }
 
   /// The absolute path of the first match, or nil.

@@ -8,13 +8,17 @@ public struct ObservationTarget: Sendable, Equatable {
     self.featureID = featureID
   }
 
-  /// Both values when chosen: an empty or missing value means nothing is chosen. The feature id is
-  /// passed to ai-dev unchanged.
-  public var chosen: (projectPath: String, featureID: String)? {
-    guard let projectPath, !projectPath.isEmpty, let featureID, !featureID.isEmpty else {
-      return nil
-    }
-    return (projectPath, featureID)
+  /// The project's path when one is chosen; missing or empty means none. Only the project decides
+  /// what is observed (spec 006 research P3).
+  public var chosenProject: String? {
+    guard let projectPath, !projectPath.isEmpty else { return nil }
+    return projectPath
+  }
+
+  /// The chosen feature's id, as stored; missing or empty means none.
+  public var chosenFeature: String? {
+    guard let featureID, !featureID.isEmpty else { return nil }
+    return featureID
   }
 }
 
@@ -23,6 +27,7 @@ public struct ObservationTarget: Sendable, Equatable {
 /// which the `@Observable` macro expands into.
 public enum ObservationResult: Sendable, Equatable {
   // Target
+  /// No project is chosen.
   case nothingChosen
   case projectFolderMissing
   // Locate
@@ -32,27 +37,11 @@ public enum ObservationResult: Sendable, Equatable {
   // Version
   case versionUnreadable
   case versionTooOld(found: String)
-  // Query
-  case queried(featureID: String, FeatureReads)
-}
-
-/// What NEO read about the chosen feature (spec 004 data-model.md, *FeatureReads*). A poll and the
-/// live path both produce it.
-public struct FeatureReads: Sendable, Equatable {
-  /// The workflow state read (spec 001).
-  public var state: QueryResult
-  /// `workflow next` or the watch `next`; nil when not read, because the state read failed.
-  public var next: ReadResult<NextStepReport>?
-  /// `doctor` or the watch `environment`; nil when not read.
-  public var environment: ReadResult<EnvironmentReport>?
-
-  public init(
-    state: QueryResult,
-    next: ReadResult<NextStepReport>? = nil,
-    environment: ReadResult<EnvironmentReport>? = nil
-  ) {
-    self.state = state
-    self.next = next
-    self.environment = environment
-  }
+  // Read
+  /// The whole project, from a poll or a live event (spec 006 research P1).
+  case project(ProjectSnapshot)
+  /// The read gave nothing NEO can trust.
+  case projectFailed(ReadFailure)
+  /// ai-dev answered that it cannot read the project; `detail` is its text, verbatim.
+  case projectUnreadable(detail: String?)
 }

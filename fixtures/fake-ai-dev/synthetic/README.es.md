@@ -39,6 +39,7 @@ lo que da el decodificador de NEO.
 | `workflow-guide/outcome-exit-mismatch/` | el mismo informe `step_recommended` con código 1 | regla común 2 | ilegible |
 | `workflow-guide/missing-statement/` | el mismo sin `statement`, código 0 | guide: `statement` siempre obligatorio | ilegible |
 | `workflow-guide/extra-member/` | el mismo más un miembro desconocido `future`, código 0 | los miembros desconocidos se ignoran | informe |
+| `workflow-guide/hostile-text/` | el mismo para el id `hostile-text`, con marcado, caracteres de control y saltos de línea en la actividad, una etiqueta, un comando y el cierre, código 0 (spec 006) | los textos se conservan tal cual | informe |
 | `setup-show/unknown-schema-version/` | el informe real `not-configured` con `ai-dev.setup/v2`, código 0 | regla común 4 | ilegible |
 | `setup-show/wrong-command/` | el mismo con `"command":"apply"`, código 0 | setup: `command` es `show` | ilegible |
 | `setup-show/source-on-invalid/` | el informe real `configuration-invalid` más `source`, código 1 | tabla de setup | ilegible |

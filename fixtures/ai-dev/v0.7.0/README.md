@@ -9,7 +9,7 @@ Never edit these files by hand; capture them again instead.
 | ai-dev version | v0.7.0 |
 | ai-dev commit | c4e6b47951f765e4ec334934ad49338e08dab956 |
 | Platform | darwin/arm64 |
-| Capture date (UTC) | 2026-12-21 |
+| Capture date (UTC) | 2026-12-22 |
 | Command | `scripts/capture-fixtures.sh ~/.local/bin/ai-dev` |
 
 Each case directory holds `argv` (arguments after the executable, one per line), `stdout` and
@@ -18,7 +18,7 @@ project with one feature per workflow state, advanced with `workflow approve` an
 by the fixture approver `fixtures@example.invalid`; `state-invalid` has a malformed record written by the script.
 The project was deleted after the capture.
 
-## `watch/` (spec 002)
+## `watch/` (specs 002 and 006)
 
 Each `watch/<case>/stdout` holds NDJSON (`ai-dev.watch/v1`), one event per line, as ai-dev printed it.
 `time`, `project` and artifact dates are real values; tests never compare them.
@@ -33,8 +33,11 @@ Each `watch/<case>/stdout` holds NDJSON (`ai-dev.watch/v1`), one event per line,
 | `usage-dotdot` | `watch --format json --once --feature ..` | no event; usage on standard error; exit 2 |
 | `whitespace-id` | `watch --format json --once --feature " "` | `watch_stopped` `internal_error`, exit 2 (spec 002 research W12) |
 | `approval-live` | `watch --format json --feature implemented` | live run while the script approved `implemented` → `approved`, then SIGTERM: `snapshot`, `workflow_state_changed` with `human_gate`, other events depending on timing, `watch_stopped` `signal`; exit 0 |
+| `project-snapshot` | `watch --format json --once` | one `snapshot` with every feature of the project, exit 0 |
+| `project-empty` | `watch --format json --once` | the same in an empty folder: no features, exit 0 |
+| `project-approval-live` | `watch --format json` | live run on the whole project while the script approved `waiting-review`, then SIGTERM; like `approval-live` |
 
-`--once` is used only to capture; NEO never passes it.
+`--once --feature` is used only to capture. NEO passes `--once` for the whole project (spec 006).
 
 ## `workflow-next/` (spec 004)
 

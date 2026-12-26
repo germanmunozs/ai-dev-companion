@@ -131,13 +131,17 @@ struct EnvironmentReportTests {
     "malformed reports are unreadable",
     arguments: [
       #"{"overall":"ready","checks":[]}"#,
-      #"{"overall":"maybe","checks":[{"id":"a","name":"A","status":"pass"}]}"#,
-      #"{"overall":"ready","checks":[{"id":"a","name":"A","status":"warn"}]}"#,
-      #"{"overall":"ready","checks":[{"id":"a","status":"pass"}]}"#,
-      #"{"overall":"ready","checks":[{"name":"A","status":"pass"}]}"#,
-      #"{"overall":"ready","checks":[{"id":"a","name":"A"}]}"#,
-      #"{"overall":"ready","checks":[{"id":"a","name":7,"status":"pass"}]}"#,
-      #"{"checks":[{"id":"a","name":"A","status":"pass"}]}"#,
+      #"{"overall":"maybe","checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","name":"A","status":"pass"}]}"#,
+      #"{"overall":"ready","checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","name":"A","status":"warn"}]}"#,
+      #"{"overall":"ready","checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","status":"pass"}]}"#,
+      #"{"overall":"ready","checks":[{"area":"Environment","explanation":"","remediation":"","name":"A","status":"pass"}]}"#,
+      #"{"overall":"ready","checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","name":"A"}]}"#,
+      #"{"overall":"ready","checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","name":7,"status":"pass"}]}"#,
+      #"{"checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","name":"A","status":"pass"}]}"#,
+      #"{"overall":"ready","checks":[{"id":"a","name":"A","status":"pass","explanation":"","remediation":""}]}"#,
+      #"{"overall":"ready","checks":[{"id":"a","name":"A","status":"pass","area":"X","remediation":""}]}"#,
+      #"{"overall":"ready","checks":[{"id":"a","name":"A","status":"pass","area":"X","explanation":""}]}"#,
+      #"{"overall":"ready","checks":[{"id":"a","name":"A","status":"pass","area":1,"explanation":"","remediation":""}]}"#,
       #"{"overall":"ready"}"#,
       #"[1]"#,
       "not json",
@@ -156,12 +160,24 @@ struct EnvironmentReportTests {
   @Test("unknown members are ignored")
   func unknownMembers() {
     let text = data(
-      #"{"overall":"ready","future":1,"checks":[{"id":"a","name":"A","status":"pass","extra":{"x":[]}}]}"#
+      #"{"overall":"ready","future":1,"checks":[{"area":"Environment","explanation":"","remediation":"","id":"a","name":"A","status":"pass","extra":{"x":[]}}]}"#
     )
     #expect(
       EnvironmentReport.interpret(exitCode: 0, standardOutput: text)
         == .report(
-          EnvironmentReport(ready: true, checks: [.init(id: "a", name: "A", failed: false)])))
+          EnvironmentReport(
+            ready: true, checks: [.init(id: "a", name: "A", area: "Environment", failed: false)])))
+  }
+
+  @Test("area, explanation and remediation are kept verbatim (spec 006 FR-015)")
+  func texts() throws {
+    let checks = try report(Fixtures.syntheticDoctor("unknown-check-fails")).checks
+    let last = try #require(checks.last)
+    #expect(last.area == "Environment")
+    #expect(last.explanation == "A check that a later ai-dev might add failed.")
+    #expect(last.remediation == "Follow the later ai-dev's remediation.")
+    #expect(checks[3].area == "Repository")
+    #expect(checks[3].explanation.isEmpty && checks[3].remediation.isEmpty)
   }
 
   @Test("a watch environment object decodes without an exit code, with overall checked")

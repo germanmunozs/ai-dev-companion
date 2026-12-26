@@ -34,7 +34,7 @@ struct StatusTextTests {
   @Test("every unknown reason, in English and Spanish")
   func reasons() {
     let cases: [(UnknownReason, String, String)] = [
-      (.nothingChosen, "Choose a project and a feature", "Elige un proyecto y una feature"),
+      (.nothingChosen, "Choose a project", "Elige un proyecto"),
       (
         .projectFolderMissing, "Project folder not found",
         "No se encuentra la carpeta del proyecto"
@@ -70,12 +70,17 @@ struct StatusTextTests {
       ),
       (.timedOut, "ai-dev did not respond", "ai-dev no respondió"),
       (
-        .nextStepUnreadable, "Could not read the next step from ai-dev",
-        "No se pudo leer el siguiente paso de ai-dev"
+        .projectUnreadable(detail: "cannot read specs:\npermission denied"),
+        "ai-dev cannot read the project: cannot read specs: permission denied",
+        "ai-dev no puede leer el proyecto: cannot read specs: permission denied"
       ),
       (
-        .environmentUnreadable, "Could not read the environment check from ai-dev",
-        "No se pudo leer la comprobación del entorno de ai-dev"
+        .projectUnreadable(detail: nil), "ai-dev cannot read the project",
+        "ai-dev no puede leer el proyecto"
+      ),
+      (
+        .projectUnreadable(detail: " \n"), "ai-dev cannot read the project",
+        "ai-dev no puede leer el proyecto"
       ),
     ]
     for (reason, englishText, spanishText) in cases {
@@ -130,12 +135,12 @@ struct StatusTextTests {
         "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"
       ),
       (
-        .notRetried(.projectGone), "Live updates stopped for this feature; checking every 30 s",
-        "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+        .notRetried(.projectGone), "Live updates stopped for this project; checking every 30 s",
+        "Actualización en vivo detenida para este proyecto; consulta cada 30 s"
       ),
       (
-        .notRetried(.rejected), "Live updates stopped for this feature; checking every 30 s",
-        "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+        .notRetried(.rejected), "Live updates stopped for this project; checking every 30 s",
+        "Actualización en vivo detenida para este proyecto; consulta cada 30 s"
       ),
       (.off, "Live updates: off", "Actualización en vivo: desactivada"),
     ]
@@ -240,17 +245,35 @@ struct StatusTextTests {
     #expect(spanish.full(multiline) == "004-login — siguiente paso: write the tasks")
   }
 
-  @Test("Indispuesta names the failing check verbatim, single-line, in English and Spanish")
+  @Test("Indispuesta names the failing check verbatim, single-line, and no feature (spec 006)")
   func unwell() {
-    let status = NEOStatus(
-      state: .unwell, featureID: "004-login", workflowState: "approved",
-      detail: .unwell(checkName: "Git"))
-    #expect(english.full(status) == "004-login — environment check failing: Git")
-    #expect(spanish.full(status) == "004-login — falla una comprobación del entorno: Git")
-    let multiline = NEOStatus(
-      state: .unwell, featureID: "004-login", workflowState: "approved",
-      detail: .unwell(checkName: "Codex\nSpec Kit"))
-    #expect(english.full(multiline) == "004-login — environment check failing: Codex Spec Kit")
+    let status = NEOStatus(state: .unwell, detail: .unwell(checkName: "Git"))
+    #expect(english.full(status) == "Environment check failing: Git")
+    #expect(spanish.full(status) == "Falla una comprobación del entorno: Git")
+    let multiline = NEOStatus(state: .unwell, detail: .unwell(checkName: "Codex\nSpec Kit %@"))
+    #expect(english.full(multiline) == "Environment check failing: Codex Spec Kit %@")
+  }
+
+  // MARK: spec 006
+
+  @Test("the texts that name one of several features say how many more there are")
+  func others() {
+    var waiting = NEOStatus(
+      state: .awaitingReview, featureID: "004 %@", workflowState: "implemented", others: 2)
+    #expect(english.full(waiting) == "004 %@ is waiting for your review (and 2 more)")
+    #expect(spanish.full(waiting) == "004 %@ espera tu revisión (y 2 más)")
+    waiting.others = 0
+    #expect(english.full(waiting) == "004 %@ is waiting for your review")
+    var invalid = unknown(.stateInvalid(id: "f"), featureID: "f")
+    invalid.others = 1
+    #expect(english.full(invalid) == "The workflow state of f is invalid (and 1 more)")
+    #expect(spanish.full(invalid) == "El estado de workflow de f no es válido (y 1 más)")
+  }
+
+  @Test("idle with a project and no feature chosen names none")
+  func idleProject() {
+    #expect(english.full(NEOStatus(state: .idle)) == "Nothing needs your attention")
+    #expect(spanish.full(NEOStatus(state: .idle)) == "Nada necesita tu atención")
   }
 
   @Test("Celebración, in English and Spanish")

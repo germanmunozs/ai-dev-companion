@@ -173,4 +173,47 @@ struct AIDevLocatorTests {
       box.locator(path: box.p1.path).resolve()
         == .found(URL(fileURLWithPath: box.p1.appending(path: "ai-dev").path), .automatic))
   }
+
+  // MARK: The PATH ai-dev receives (spec 006, owner's decision of 2026-12-22)
+
+  private let finder = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+  private func childPath(_ environment: [String: String]) -> String? {
+    AIDevLocator(searchPath: nil, homeDirectory: "/Users/me")
+      .childEnvironment(from: environment)["PATH"]
+  }
+
+  @Test("the three folders go after what PATH already had, each one once")
+  func childPathAdded() {
+    let added = "/Users/me/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+    #expect(childPath(["PATH": finder]) == "\(finder):\(added)")
+    #expect(
+      childPath(["PATH": "/opt/homebrew/bin:/usr/bin"])
+        == "/opt/homebrew/bin:/usr/bin:/Users/me/.local/bin:/usr/local/bin")
+    #expect(childPath(["PATH": added]) == added)
+  }
+
+  @Test("without a PATH, the system's folders come first")
+  func childPathMissing() {
+    let expected = "\(finder):/Users/me/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+    #expect(childPath([:]) == expected)
+    #expect(childPath(["PATH": ""]) == expected)
+  }
+
+  @Test("no other variable changes")
+  func childOtherVariables() {
+    var child = AIDevLocator(searchPath: nil, homeDirectory: "/Users/me")
+      .childEnvironment(from: ["HOME": "/Users/me", "LANG": "es", "PATH": "/bin"])
+    child["PATH"] = nil
+    #expect(child == ["HOME": "/Users/me", "LANG": "es"])
+  }
+
+  @Test("the client gives it to every ai-dev process, unless a test sets the whole environment")
+  func clientEnvironment() {
+    let locator = AIDevLocator(homeDirectory: "/Users/me")
+    #expect(
+      AIDevClient(locator: locator).environment
+        == locator.childEnvironment(from: ProcessInfo.processInfo.environment))
+    #expect(AIDevClient(environment: ["PATH": "/x"]).environment == ["PATH": "/x"])
+  }
 }

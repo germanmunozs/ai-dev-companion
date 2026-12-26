@@ -58,4 +58,17 @@ struct PlainTextTests {
     #expect(cut.filter { $0 == "…" }.count == 1)
     #expect(PlainText.truncatedMiddle(String(repeating: "ñ", count: 61), to: 60).count == 60)
   }
+
+  @Test("multiline keeps line breaks and spaces, and makes every other control a space")
+  func multiline() {
+    #expect(PlainText.multiline("a\n  b\n\nc") == "a\n  b\n\nc")
+    #expect(PlainText.multiline("a\r\nb") == "a\nb")
+    #expect(PlainText.multiline("a\rb\tc\u{0}d\u{7F}e\u{85}f") == "a b c d e f")
+    for character in ["\u{202A}", "\u{202E}", "\u{2066}", "\u{2069}", "\u{2028}", "\u{2029}"] {
+      #expect(PlainText.multiline("a\(character)b") == "a b")
+    }
+    for text in ["", "café ñandú 日本語", "<b>**x**</b> [a](https://example.invalid) %@ $(id)"] {
+      #expect(PlainText.multiline(text) == text)
+    }
+  }
 }

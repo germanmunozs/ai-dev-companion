@@ -2,15 +2,14 @@ import Foundation
 import NEOCore
 import os
 
-/// NEO's only door to ai-dev in this feature (contracts/ai-dev-consumption.md): it runs
-/// `ai-dev version`, `ai-dev workflow state`, `ai-dev workflow next` and `ai-dev doctor` read-only
-/// (spec 004 contracts/ai-dev-next-doctor-consumption.md), never through a shell, and never reads a
-/// file inside the project.
+/// NEO's only door to ai-dev: it runs the read-only commands of spec 006
+/// contracts/ai-dev-project-consumption.md, never through a shell, and never reads a file inside the
+/// project.
 public actor AIDevClient {
   private let runner: ProcessRunner
   private var locator: AIDevLocator
-  /// The environment ai-dev runs with; nil is NEO's own. The live process uses the same.
-  public nonisolated let environment: [String: String]?
+  /// The environment ai-dev runs with. The live process uses the same.
+  public nonisolated let environment: [String: String]
   private var executable: URL?
   /// How `executable` was found.
   private var source: AIDevSource = .automatic
@@ -34,7 +33,8 @@ public actor AIDevClient {
     var modificationDate: Date
   }
 
-  /// `environment` nil runs ai-dev with NEO's own environment unchanged; tests pass the fake's.
+  /// `environment` nil runs ai-dev with NEO's own environment plus the known folders in `PATH`; tests pass
+  /// the fake's.
   public init(
     runner: ProcessRunner = ProcessRunner(),
     locator: AIDevLocator = AIDevLocator(),
@@ -42,7 +42,8 @@ public actor AIDevClient {
   ) {
     self.runner = runner
     self.locator = locator
-    self.environment = environment
+    self.environment =
+      environment ?? locator.childEnvironment(from: ProcessInfo.processInfo.environment)
   }
 
   /// Sets or clears (nil) the ai-dev chosen by hand (spec 002 research W8), and forgets the remembered
@@ -58,126 +59,92 @@ public actor AIDevClient {
     inUse = nil
   }
 
-  /// One refresh: Target → Locate → Version → Query; the first failing step ends it. After a state
-  /// report, the query also reads `workflow next` and `doctor` (spec 004).
+  /// One refresh: Target → Locate → Version → Read; the first failing step ends it. The read is one
+  /// `watch --once`, which gives the whole project (spec 006 research P1).
   public func observe(_ target: ObservationTarget) async -> ObservationResult {
-    let ready: (project: URL, featureID: String, executable: URL)
-    switch await prepare(target) {
+    let ready: (project: URL, executable: URL)
+    switch await prepare(target.chosenProject) {
     case .failure(let observation): return observation
     case .success(let prepared): ready = prepared
     }
-    let (project, featureID, executable) = ready
+    let result = await runner.run(
+      executable: ready.executable, arguments: ["watch", "--format", "json", "--once"],
+      currentDirectory: ready.project, environment: environment)
+    switch result {
+    case .completed(let exitCode, let output, let error):
+      let observation = ObservationResult.interpretOnce(exitCode: exitCode, standardOutput: output)
+      if case .project = observation {
+      } else {
+        Self.logFailure("watch --once", exitCode: exitCode, standardError: error)
+      }
+      return observation
+    case .launchFailed:
+      Self.log.error("ai-dev watch --once failed to start; searching again next refresh")
+      self.executable = nil
+      return .projectFailed(.launchFailed)
+    case .timedOut:
+      Self.log.error("ai-dev watch --once timed out")
+      return .projectFailed(.timedOut)
+    case .outputTooLarge:
+      Self.log.error("ai-dev watch --once output exceeded the size cap")
+      return .projectFailed(.unreadable)
+    }
+  }
 
-    // Query.
+  /// ai-dev's guidance for one feature (spec 006 research P5). The id goes after `--`, so it is never read
+  /// as an option. When ai-dev or the project cannot be used the guide counts as not started: the
+  /// observation says why.
+  public func guide(project projectPath: String, featureID: String) async -> ReadResult<GuideReport>
+  {
+    guard case .success(let (project, executable)) = await prepare(projectPath) else {
+      return .failed(.launchFailed)
+    }
     let result = await runner.run(
       executable: executable,
-      // `--` makes ai-dev read the id as an id even when it starts with `-` (FR-010, FR-011).
-      arguments: ["workflow", "state", "--format", "json", "--", featureID],
-      currentDirectory: project,
-      environment: environment)
-    let query: QueryResult
+      arguments: ["workflow", "guide", "--format", "json", "--", featureID],
+      currentDirectory: project, environment: environment)
     switch result {
     case .completed(let exitCode, let output, let error):
-      query = QueryResult.interpret(
+      let report = GuideReport.interpret(
         exitCode: exitCode, standardOutput: output, requestedID: featureID)
-      if case .report = query {
-      } else {
-        logFailure("workflow state", exitCode: exitCode, standardError: error)
+      if case .failed = report {
+        Self.logFailure("workflow guide", exitCode: exitCode, standardError: error)
       }
+      return report
     case .launchFailed:
-      Self.log.error("ai-dev workflow state failed to start; searching again next refresh")
+      Self.log.error("ai-dev workflow guide failed to start; searching again next refresh")
       self.executable = nil
-      query = .launchFailed
+      return .failed(.launchFailed)
     case .timedOut:
-      Self.log.error("ai-dev workflow state timed out")
-      query = .timedOut
+      Self.log.error("ai-dev workflow guide timed out")
+      return .failed(.timedOut)
     case .outputTooLarge:
-      Self.log.error("ai-dev workflow state output exceeded the size cap")
-      query = .unreadableOutput
-    }
-    guard case .report = query else {
-      return .queried(featureID: featureID, FeatureReads(state: query))
-    }
-    let next = Self.nextRead(
-      await runner.run(
-        executable: executable,
-        arguments: ["workflow", "next", "--format", "json", "--", featureID],
-        currentDirectory: project,
-        environment: environment),
-      featureID: featureID)
-    let doctor = Self.environmentRead(
-      await runner.run(
-        executable: executable,
-        arguments: ["doctor", "--format", "json"],
-        currentDirectory: project,
-        environment: environment))
-    return .queried(
-      featureID: featureID, FeatureReads(state: query, next: next, environment: doctor))
-  }
-
-  /// Interprets a `workflow next` run (spec 004 contracts/ai-dev-next-doctor-consumption.md).
-  static func nextRead(_ result: ProcessResult, featureID: String) -> ReadResult<NextStepReport> {
-    switch result {
-    case .completed(let exitCode, let output, let error):
-      let read = NextStepReport.interpret(
-        exitCode: exitCode, standardOutput: output, requestedID: featureID)
-      if case .failed = read {
-        logFailure("workflow next", exitCode: exitCode, standardError: error)
-      }
-      return read
-    default:
-      return .failed(failure(result, command: "workflow next"))
-    }
-  }
-
-  /// Interprets a `doctor` run (spec 004 contracts/ai-dev-next-doctor-consumption.md).
-  static func environmentRead(_ result: ProcessResult) -> ReadResult<EnvironmentReport> {
-    switch result {
-    case .completed(let exitCode, let output, let error):
-      let read = EnvironmentReport.interpret(exitCode: exitCode, standardOutput: output)
-      if case .failed = read { logFailure("doctor", exitCode: exitCode, standardError: error) }
-      return read
-    default:
-      return .failed(failure(result, command: "doctor"))
-    }
-  }
-
-  /// The failure of a run that did not complete.
-  private static func failure(_ result: ProcessResult, command: String) -> ReadFailure {
-    switch result {
-    case .launchFailed:
-      log.error("ai-dev \(command, privacy: .public) failed to start")
-      return .launchFailed
-    case .timedOut:
-      log.error("ai-dev \(command, privacy: .public) timed out")
-      return .timedOut
-    case .outputTooLarge, .completed:
-      log.error("ai-dev \(command, privacy: .public) output exceeded the size cap")
-      return .unreadable
+      Self.log.error("ai-dev workflow guide output exceeded the size cap")
+      return .failed(.unreadable)
     }
   }
 
   /// Target → Locate → Version, then the `watch --help` probe (spec 002 research W7). `notReady` when
   /// an earlier step fails: the poll shows why.
-  public func prepareLive(_ target: ObservationTarget) async -> LivePreparation {
-    guard case .success(let (project, featureID, executable)) = await prepare(target),
+  public func prepareLive(projectPath: String?) async -> LivePreparation {
+    guard case .success(let (project, executable)) = await prepare(projectPath),
       let inUse
     else { return .notReady }
     guard await watchSupported(executable: executable, project: project) else {
       return .unsupported(inUse: inUse)
     }
-    return .ready(executable: executable, project: project, featureID: featureID, inUse: inUse)
+    return .ready(executable: executable, project: project, inUse: inUse)
   }
 
   private enum Prepared {
-    case success((project: URL, featureID: String, executable: URL))
+    case success((project: URL, executable: URL))
     case failure(ObservationResult)
   }
 
   /// Target → Locate → Version; the first failing step gives its observation.
-  private func prepare(_ target: ObservationTarget) async -> Prepared {
+  private func prepare(_ projectPath: String?) async -> Prepared {
     // Target: the only project file-system call.
-    guard let (projectPath, featureID) = target.chosen else {
+    guard let projectPath, !projectPath.isEmpty else {
       locateForMenu()
       return .failure(.nothingChosen)
     }
@@ -206,7 +173,7 @@ public actor AIDevClient {
     switch check {
     case .unreadable: return .failure(.versionUnreadable)
     case .tooOld(let found): return .failure(.versionTooOld(found: found))
-    case .supported: return .success((project, featureID, executable))
+    case .supported: return .success((project, executable))
     }
   }
 
@@ -323,9 +290,9 @@ public actor AIDevClient {
   }
 }
 
-/// Whether NEO can start a live process for a target (spec 002 data-model.md, *AIDevClient*).
+/// Whether NEO can start a live process for a project (spec 002 data-model.md, *AIDevClient*).
 public enum LivePreparation: Sendable, Equatable {
-  case ready(executable: URL, project: URL, featureID: String, inUse: AIDevInUse)
+  case ready(executable: URL, project: URL, inUse: AIDevInUse)
   /// The `watch --help` probe failed.
   case unsupported(inUse: AIDevInUse)
   /// An earlier step failed; the poll shows why.

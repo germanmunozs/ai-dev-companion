@@ -5,7 +5,7 @@ import Testing
 @testable import NEO
 
 /// FR-019, research R6: NEO is one accessibility element, role button, label "NEO", value = the full
-/// status text; pressing it opens the menu. Spec 003: label and value come from `NEOViewModel`.
+/// status text; pressing it opens the panel (spec 006). Spec 003: label and value come from `NEOViewModel`.
 @MainActor
 struct AccessibilityTests {
   private func makeView(
@@ -30,20 +30,26 @@ struct AccessibilityTests {
   func value() {
     let service = FakeObservationService()
     let view = makeView(bundle: TestBundles.spanish, service: service)
-    #expect(view.accessibilityValue() as? String == "Elige un proyecto y una feature")
+    #expect(view.accessibilityValue() as? String == "Elige un proyecto")
     let id = String(repeating: "z", count: 80)
     service.publish(NEOStatus(state: .awaitingReview, featureID: id, workflowState: "implemented"))
     #expect(view.accessibilityValue() as? String == "\(id) espera tu revisión")
   }
 
-  @Test("the view supports the press action, which opens the menu")
+  @Test("the press action opens and closes the panel; the menu has its own action (spec 006)")
   func press() {
-    let view = makeView(bundle: TestBundles.english)
-    var pressed = 0
-    view.onPress = { pressed += 1 }
+    let rig = PanelRig()
+    let view = NEOHostingView(rootView: NEOFaceView(model: rig.neo))
+    #expect(!view.accessibilityPerformPress())
+    view.panelViewModel = rig.panel
     #expect(view.isAccessibilitySelectorAllowed(#selector(NSView.accessibilityPerformPress)))
+    #expect(view.isAccessibilitySelectorAllowed(#selector(NSView.accessibilityPerformShowMenu)))
     #expect(view.accessibilityPerformPress())
-    #expect(pressed == 1)
+    #expect(rig.panel.isOpen)
+    #expect(view.accessibilityPerformPress())
+    #expect(!rig.panel.isOpen)
+    // Without a menu there is nothing to show.
+    #expect(!view.accessibilityPerformShowMenu())
   }
 
   @Test("valueChanged is posted for every published snapshot, an identical one included")
@@ -84,22 +90,21 @@ struct AccessibilityTests {
     }
   }
 
-  @Test("VoiceOver reads Indispuesta with the check and the two new reasons (spec 004)")
+  @Test("VoiceOver reads Indispuesta with the check, and a project ai-dev cannot read (spec 006)")
   func unwellValue() {
-    let unwell = NEOStatus(
-      state: .unwell, featureID: "f", workflowState: "approved", detail: .unwell(checkName: "Git"))
+    let unwell = NEOStatus(state: .unwell, detail: .unwell(checkName: "Git"))
     let cases: [(Bundle, NEOStatus, String)] = [
-      (TestBundles.english, unwell, "f — environment check failing: Git"),
-      (TestBundles.spanish, unwell, "f — falla una comprobación del entorno: Git"),
+      (TestBundles.english, unwell, "Environment check failing: Git"),
+      (TestBundles.spanish, unwell, "Falla una comprobación del entorno: Git"),
       (
         TestBundles.english,
-        NEOStatus(state: .unknown, featureID: "f", reason: .environmentUnreadable),
-        "Could not read the environment check from ai-dev"
+        NEOStatus(state: .unknown, reason: .projectUnreadable(detail: "why")),
+        "ai-dev cannot read the project: why"
       ),
       (
         TestBundles.spanish,
-        NEOStatus(state: .unknown, featureID: "f", reason: .nextStepUnreadable),
-        "No se pudo leer el siguiente paso de ai-dev"
+        NEOStatus(state: .unknown, reason: .projectUnreadable(detail: nil)),
+        "ai-dev no puede leer el proyecto"
       ),
     ]
     for (bundle, status, expected) in cases {

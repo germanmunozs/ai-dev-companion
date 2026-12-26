@@ -44,6 +44,11 @@ struct GuideReportTests {
     "missing-statement": .failed(.unreadable),
     "extra-member": .step(
       .planned, "tasks", .planning, agent: "claude-code", .available, .builtIn),
+    // Hostile text decodes verbatim; only showing it makes it plain (spec 006).
+    "hostile-text": .step(
+      .planned,
+      "tasks \u{202E}<b>**x**</b> [a](https://example.invalid)\n\u{07}\u{2028}%@ $(id)",
+      .planning, agent: "claude-code", .available, .builtIn),
   ]
 
   private func load(_ name: String) throws -> FixtureCase {

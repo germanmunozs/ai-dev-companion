@@ -3,7 +3,7 @@
 public enum NEOState: Sendable, Equatable, CaseIterable {
   /// Preocupada: an agent run failed (engine only until ANP-24).
   case worried
-  /// Esperando revisión: the observed feature is `implemented` and waits for a human review.
+  /// Esperando revisión: a feature of the project is `implemented` and waits for a human review.
   case awaitingReview
   /// Sugerente: the next step is the user's; the status carries the activity.
   case suggesting
@@ -33,7 +33,7 @@ public enum StateDetail: Sendable, Equatable {
 /// Why NEO's state is `unknown` (data-model.md, *UnknownReason*). The user-facing texts live in the app
 /// target; this module holds no user-facing text.
 public enum UnknownReason: Sendable, Equatable {
-  /// No project or no feature has been chosen.
+  /// No project has been chosen.
   case nothingChosen
   /// The chosen project folder does not exist or is not a directory.
   case projectFolderMissing
@@ -49,30 +49,30 @@ public enum UnknownReason: Sendable, Equatable {
   case featureUnknown(id: String)
   /// ai-dev reported `state_invalid` for the feature `id`.
   case stateInvalid(id: String)
-  /// ai-dev exited with code 2, or the query failed to start (`-1`).
+  /// ai-dev exited with code 2, or the read failed to start (`-1`).
   case aiDevFailed(exitCode: Int32)
   /// The output is undecodable, inconsistent with the exit code, over the size cap, or came with any
   /// other exit code.
   case unreadableOutput
   /// ai-dev did not answer within the timeout.
   case timedOut
-  /// `workflow next`, or the watch `next`, failed: exit 2, unreadable, timed out or not started.
-  case nextStepUnreadable
-  /// `doctor`, or the watch `environment`, failed the same way.
-  case environmentUnreadable
+  /// ai-dev answered that it cannot read the project; `detail` is its text, verbatim.
+  case projectUnreadable(detail: String?)
 }
 
 /// What NEO shows: the output of the state engine.
 public struct NEOStatus: Sendable, Equatable {
   public var state: NEOState
-  /// The observed feature's id, when one is known.
+  /// The feature the status is about; nil for the project's own states.
   public var featureID: String?
-  /// ai-dev's workflow state token, shown verbatim.
+  /// That feature's workflow state token, shown verbatim.
   public var workflowState: String?
   /// Set only when `state` is `unknown`.
   public var reason: UnknownReason?
   /// Set for Sugerente and Indispuesta.
   public var detail: StateDetail?
+  /// How many more features share the state (Esperando revisión, and an unreadable feature).
+  public var others: Int
   /// When an active moment ends, even if a higher state hides it; nil when none is active.
   public var changesAt: ContinuousClock.Instant?
 
@@ -82,6 +82,7 @@ public struct NEOStatus: Sendable, Equatable {
     workflowState: String? = nil,
     reason: UnknownReason? = nil,
     detail: StateDetail? = nil,
+    others: Int = 0,
     changesAt: ContinuousClock.Instant? = nil
   ) {
     self.state = state
@@ -89,6 +90,7 @@ public struct NEOStatus: Sendable, Equatable {
     self.workflowState = workflowState
     self.reason = reason
     self.detail = detail
+    self.others = others
     self.changesAt = changesAt
   }
 

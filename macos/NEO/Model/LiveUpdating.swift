@@ -5,7 +5,7 @@ import NEOCore
 /// tests drive the refresher without processes.
 protocol LiveUpdating: Sendable {
   var updates: AsyncStream<LiveUpdate> { get }
-  func setTarget(_ target: ObservationTarget) async
+  func setProject(_ path: String?) async
   func aiDevChanged() async
   func retryNow() async
   func stop() async

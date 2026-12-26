@@ -5,7 +5,7 @@ import Testing
 @testable import AIDevClient
 
 /// `AIDevClient.observe(_:)` through the fake ai-dev and the real `ProcessRunner`
-/// (contracts/ai-dev-consumption.md, SC-004, SC-007).
+/// (spec 006 contracts/ai-dev-project-consumption.md, spec 001 SC-007).
 struct AIDevClientTests {
   /// A project folder, a `bin` folder searched as the only PATH entry, and an argv log.
   private struct Setup {
@@ -29,12 +29,15 @@ struct AIDevClientTests {
       try FileManager.default.copyItem(at: TestSupport.fake, to: installed)
     }
 
-    func client(versionCase: URL = TestSupport.versionCase, delay: String? = nil) -> AIDevClient {
+    func client(
+      versionCase: URL = TestSupport.versionCase, once: URL = TestSupport.projectSnapshot,
+      delay: String? = nil, outputLimit: Int = 1024 * 1024
+    ) -> AIDevClient {
       AIDevClient(
-        runner: ProcessRunner(timeout: .seconds(2)),
+        runner: ProcessRunner(timeout: .seconds(2), outputLimit: outputLimit),
         locator: AIDevLocator(searchPath: bin.path, homeDirectory: root.path, fixedDirectories: []),
         environment: TestSupport.fakeEnvironment(
-          versionCase: versionCase, argvLog: log, delay: delay))
+          versionCase: versionCase, argvLog: log, delay: delay, projectOnceCase: once))
     }
 
     func target(_ id: String) -> ObservationTarget {
@@ -44,85 +47,82 @@ struct AIDevClientTests {
     var runs: [[String]] { TestSupport.runs(in: log) }
   }
 
-  /// The observation of a `workflow state` report for `id`, with the `workflow next` the fake replays
-  /// for `id` (v0.7.0) and the all-pass doctor report (spec 004).
-  private func report(_ id: String, _ outcome: WorkflowStateReport.Outcome) -> ObservationResult {
-    .queried(
-      featureID: id,
-      FeatureReads(
-        state: .report(WorkflowStateReport(featureID: id, outcome: outcome)),
-        next: Self.expectedNext(id), environment: Self.expectedEnvironment))
-  }
+  /// What the client gives when the fake replays the default case.
+  private static let snapshot = Result { try TestSupport.project(TestSupport.projectSnapshot) }
 
-  private static func expectedNext(_ id: String) -> ReadResult<NextStepReport> {
-    var directory = TestSupport.nextCases.appending(path: id)
-    if !FileManager.default.fileExists(atPath: directory.path) {
-      directory = TestSupport.nextCases.appending(path: "feature-unknown")
+  private func expectedProject() throws -> ObservationResult { .project(try Self.snapshot.get()) }
+
+  @Test("the project comes back whole, whatever feature is chosen, from exactly one read")
+  func project() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let client = setup.client()
+    for id in ["implemented", "--help", "..", "no-such-feature", ""] {
+      #expect(await client.observe(setup.target(id)) == (try expectedProject()), "\(id)")
     }
-    let output = (try? Data(contentsOf: directory.appending(path: "stdout"))) ?? Data()
-    let exitText =
-      (try? String(contentsOf: directory.appending(path: "exit"), encoding: .utf8)) ?? ""
-    let exitCode = Int32(exitText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? -1
-    return NextStepReport.interpret(exitCode: exitCode, standardOutput: output, requestedID: id)
+    let read = ["watch", "--format", "json", "--once"]
+    #expect(setup.runs == [["version", "--format", "json"]] + Array(repeating: read, count: 5))
   }
 
-  private static let expectedEnvironment: ReadResult<EnvironmentReport> = {
-    let output =
-      (try? Data(contentsOf: TestSupport.doctorAllPass.appending(path: "stdout"))) ?? Data()
-    return EnvironmentReport.interpret(exitCode: 0, standardOutput: output)
-  }()
-
-  @Test("every real case comes back as its observation", arguments: Fixtures.allRealCases)
-  func realCases(name: String) async throws {
+  @Test(
+    "each --once answer gives its observation",
+    arguments: [
+      (
+        "project-once-stopped",
+        ObservationResult.projectUnreadable(
+          detail: "cannot read specs: permission denied")
+      ),
+      ("project-malformed-setup", .projectFailed(.unreadable)),
+      ("project-malformed-feature", .projectFailed(.unreadable)),
+      ("project-repeated-id", .projectFailed(.unreadable)),
+      ("usage", .projectFailed(.exit2)), ("not-json", .projectFailed(.unreadable)),
+    ])
+  func onceAnswers(name: String, expected: ObservationResult) async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
-    let observation = await setup.client().observe(setup.target(name))
-    let expected: ObservationResult =
-      switch name {
-      case "feature-unknown": report(name, .featureUnknown)
-      case "state-invalid": report(name, .stateInvalid)
-      case "usage-whitespace-id":
-        .queried(featureID: name, FeatureReads(state: .failed(exitCode: 2)))
-      default: report(name, .stateReported(WorkflowState(token: name)!))
-      }
-    #expect(observation == expected)
+    let client = setup.client(once: TestSupport.syntheticWatchCases.appending(path: name))
+    #expect(await client.observe(setup.target("f")) == expected)
   }
 
-  @Test("the query's argv is exactly workflow state --format json -- <id>, then next and doctor")
-  func queryArgv() async throws {
+  @Test("an empty folder is a project without features")
+  func emptyProject() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
-    _ = await setup.client().observe(setup.target("implemented"))
-    #expect(
-      setup.runs == [
-        ["version", "--format", "json"],
-        ["workflow", "state", "--format", "json", "--", "implemented"],
-        ["workflow", "next", "--format", "json", "--", "implemented"],
-        ["doctor", "--format", "json"],
-      ])
+    let client = setup.client(
+      once: TestSupport.realFixturesV070.appending(path: "watch/project-empty"))
+    guard case .project(let project) = await client.observe(setup.target("")) else {
+      Issue.record("not a project")
+      return
+    }
+    #expect(project.features.isEmpty)
   }
 
-  @Test("an id that looks like an option is passed after -- and read as an id")
-  func optionLikeID() async throws {
+  @Test("a read that does not end, does not start or prints too much")
+  func processFailures() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
-    // The real `option-like-id` case, served under the id it was captured with.
-    let cases = setup.root.appending(path: "cases")
-    try FileManager.default.createDirectory(at: cases, withIntermediateDirectories: true)
-    try FileManager.default.copyItem(
-      at: TestSupport.workflowCases.appending(path: "option-like-id"),
-      to: cases.appending(path: "--help"))
-    let client = AIDevClient(
+    let slow = AIDevClient(
+      runner: ProcessRunner(timeout: .seconds(1)),
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
-      environment: TestSupport.fakeEnvironment(cases: cases, argvLog: setup.log))
-    #expect(await client.observe(setup.target("--help")) == report("--help", .featureUnknown))
+      environment: TestSupport.fakeEnvironment(onceDelay: "5"))
+    #expect(await slow.observe(setup.target("f")) == .projectFailed(.timedOut))
     #expect(
-      setup.runs.suffix(3) == [
-        ["workflow", "state", "--format", "json", "--", "--help"],
-        ["workflow", "next", "--format", "json", "--", "--help"],
-        ["doctor", "--format", "json"],
-      ])
+      await setup.client(outputLimit: 4096).observe(setup.target("f"))
+        == .projectFailed(.unreadable))
+
+    // A process cannot start in a folder it cannot enter. The version is already known.
+    let client = setup.client()
+    #expect(await client.observe(setup.target("f")) == (try expectedProject()))
+    let mode = { (permissions: Int) in
+      try FileManager.default.setAttributes(
+        [.posixPermissions: permissions], ofItemAtPath: setup.project.path)
+    }
+    try mode(0o000)
+    defer { try? mode(0o755) }
+    #expect(await client.observe(setup.target("f")) == .projectFailed(.launchFailed))
+    try mode(0o755)
+    #expect(await client.observe(setup.target("f")) == (try expectedProject()))
   }
 
   @Test("too old, (devel) and plain-text versions")
@@ -141,52 +141,11 @@ struct AIDevClientTests {
         .observe(target) == .versionUnreadable)
   }
 
-  @Test("plain-text and exit-mismatch workflow outputs are unreadable")
-  func unreadableQueries() async throws {
-    let setup = try Setup()
-    defer { TestSupport.cleanUp(setup.root) }
-    // The synthetic cases are served through a cases directory of their own.
-    let cases = setup.root.appending(path: "cases")
-    try FileManager.default.createDirectory(at: cases, withIntermediateDirectories: true)
-    for name in ["not-json", "state-exit-mismatch"] {
-      try FileManager.default.copyItem(
-        at: TestSupport.synthetic.appending(path: name), to: cases.appending(path: name))
-    }
-    try FileManager.default.copyItem(
-      at: TestSupport.workflowCases.appending(path: "feature-unknown"),
-      to: cases.appending(path: "feature-unknown"))
-    var environment = TestSupport.fakeEnvironment(cases: cases)
-    environment["FAKE_AIDEV_CASES"] = cases.path
-    let client = AIDevClient(
-      runner: ProcessRunner(timeout: .seconds(2)),
-      locator: AIDevLocator(
-        searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
-      environment: environment)
-    #expect(
-      await client.observe(setup.target("not-json"))
-        == .queried(featureID: "not-json", FeatureReads(state: .unreadableOutput)))
-    #expect(
-      await client.observe(setup.target("state-exit-mismatch"))
-        == .queried(featureID: "state-exit-mismatch", FeatureReads(state: .unreadableOutput)))
-  }
-
-  @Test("an id with no case comes back as the feature-unknown replay, whose id differs: unreadable")
-  func idMismatch() async throws {
-    let setup = try Setup()
-    defer { TestSupport.cleanUp(setup.root) }
-    #expect(
-      await setup.client().observe(setup.target("no-such-feature"))
-        == .queried(featureID: "no-such-feature", FeatureReads(state: .unreadableOutput)))
-  }
-
-  @Test("an empty feature id or project path → nothing chosen, no process started")
+  @Test("an empty project path → nothing chosen, no process started")
   func nothingChosen() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = setup.client()
-    #expect(
-      await client.observe(ObservationTarget(projectPath: setup.project.path, featureID: ""))
-        == .nothingChosen)
     #expect(
       await client.observe(ObservationTarget(projectPath: "", featureID: "draft")) == .nothingChosen
     )
@@ -219,7 +178,7 @@ struct AIDevClientTests {
     let client = setup.client()
     #expect(await client.observe(setup.target("draft")) == .aiDevNotFound)
     try setup.install()
-    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    #expect(await client.observe(setup.target("draft")) == (try expectedProject()))
   }
 
   @Test("ai-dev removed while NEO runs is reported as not found in the same refresh")
@@ -227,11 +186,11 @@ struct AIDevClientTests {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = setup.client()
-    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    #expect(await client.observe(setup.target("draft")) == (try expectedProject()))
     try FileManager.default.removeItem(at: setup.installed)
     #expect(await client.observe(setup.target("draft")) == .aiDevNotFound)
     try setup.install()
-    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    #expect(await client.observe(setup.target("draft")) == (try expectedProject()))
   }
 
   @Test("the version is read once per path, size and modification date")
@@ -248,12 +207,12 @@ struct AIDevClientTests {
       [.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: setup.installed.path)
     _ = await client.observe(setup.target("draft"))
     #expect(setup.runs.filter { $0.first == "version" }.count == 2)
-    // Two versions, and four refreshes of state, next and doctor.
-    #expect(setup.runs.count == 14)
+    // Two versions and four reads.
+    #expect(setup.runs.count == 6)
   }
 
-  @Test("a query that times out is timedOut")
-  func queryTimeout() async throws {
+  @Test("a version that times out is unreadable")
+  func versionTimeout() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = AIDevClient(
@@ -261,7 +220,6 @@ struct AIDevClientTests {
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(delay: "5"))
-    // The version run times out first: unreadable.
     #expect(await client.observe(setup.target("draft")) == .versionUnreadable)
   }
 
@@ -271,13 +229,90 @@ struct AIDevClientTests {
     defer { TestSupport.cleanUp(setup.root) }
     let before = try TestSupport.listing(setup.project)
     let client = setup.client()
-    for name in Fixtures.allRealCases + ["no-such-feature", "../x"] {
+    for name in ["implemented", "no-such-feature", "../x"] {
       _ = await client.observe(setup.target(name))
     }
     #expect(try TestSupport.listing(setup.project) == before)
     #expect(
       try String(contentsOf: setup.project.appending(path: "README.md"), encoding: .utf8)
         == "notes\n")
+  }
+
+  // MARK: guide (spec 006 research P5)
+
+  private func guideClient(
+    _ setup: Setup, _ guideCase: URL, delay: String? = nil, timeout: Duration = .seconds(2)
+  ) -> AIDevClient {
+    AIDevClient(
+      runner: ProcessRunner(timeout: timeout),
+      locator: AIDevLocator(
+        searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
+      environment: TestSupport.fakeEnvironment(
+        argvLog: setup.log, guideCase: guideCase, guideDelay: delay))
+  }
+
+  @Test("the guide of a feature comes from exactly one command, with the id after --")
+  func guide() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let client = guideClient(setup, TestSupport.guideCases.appending(path: "tasked"))
+    let result = await client.guide(project: setup.project.path, featureID: "tasked")
+    guard case .report(let report) = result else {
+      Issue.record("not a report: \(result)")
+      return
+    }
+    #expect(report.featureID == "tasked")
+    #expect(report.outcome == .stepRecommended)
+    #expect(
+      setup.runs == [
+        ["version", "--format", "json"], ["workflow", "guide", "--format", "json", "--", "tasked"],
+      ])
+  }
+
+  @Test("an id that looks like an option reaches ai-dev as an id")
+  func guideOptionLikeID() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let guideCase = setup.root.appending(path: "option-like")
+    let arguments = ["workflow", "guide", "--format", "json", "--", "--help"]
+    try TestSupport.writeCase(
+      Data(
+        #"{"schema_version":"ai-dev.workflow-guide/v1","feature_id":"--help","outcome":"feature_unknown","templates":[],"statement":"s"}"#
+          .utf8), exitCode: 1, at: guideCase)
+    try Data((arguments.joined(separator: "\n") + "\n").utf8)
+      .write(to: guideCase.appending(path: "argv"))
+    let client = guideClient(setup, guideCase)
+    #expect(
+      await client.guide(project: setup.project.path, featureID: "--help")
+        == .report(
+          GuideReport(featureID: "--help", outcome: .featureUnknown, templates: [], statement: "s"))
+    )
+    #expect(setup.runs.last == arguments)
+  }
+
+  @Test("a guide that fails: exit 2, unreadable output, a timeout, no ai-dev")
+  func guideFailures() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let project = setup.project.path
+    #expect(
+      await guideClient(setup, TestSupport.guideCases.appending(path: "usage-whitespace-id"))
+        .guide(project: project, featureID: " ") == .failed(.exit2))
+    let broken = TestSupport.synthetic.appending(path: "workflow-guide/missing-statement")
+    let id = try #require(
+      try String(contentsOf: broken.appending(path: "argv"), encoding: .utf8)
+        .split(separator: "\n").last)
+    #expect(
+      await guideClient(setup, broken).guide(project: project, featureID: String(id))
+        == .failed(.unreadable))
+    let tasked = TestSupport.guideCases.appending(path: "tasked")
+    #expect(
+      await guideClient(setup, tasked, delay: "5", timeout: .seconds(1))
+        .guide(project: project, featureID: "tasked") == .failed(.timedOut))
+    try FileManager.default.removeItem(at: setup.installed)
+    #expect(
+      await guideClient(setup, tasked).guide(project: project, featureID: "tasked")
+        == .failed(.launchFailed))
   }
 
   // MARK: prepareLive (spec 002, research W7)
@@ -295,14 +330,14 @@ struct AIDevClientTests {
     { AIDevInUse(path: $0.installed.path, version: "v0.5.2", source: .automatic, usable: true) }
   }
 
-  @Test("ready: the fake's absolute path, the project, the id and the ai-dev in use")
+  @Test("ready: the fake's absolute path, the project and the ai-dev in use")
   func prepareLiveReady() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = client(setup)
     guard
-      case .ready(let executable, let project, let featureID, let inUse) =
-        await client.prepareLive(setup.target("--help"))
+      case .ready(let executable, let project, let inUse) =
+        await client.prepareLive(projectPath: setup.project.path)
     else {
       Issue.record("expected ready")
       return
@@ -310,7 +345,6 @@ struct AIDevClientTests {
     #expect(executable.path == setup.installed.path)
     #expect(executable.path.hasPrefix("/"))
     #expect(project.path == setup.project.path)
-    #expect(featureID == "--help")
     #expect(inUse == automaticInUse(setup))
     #expect(await client.inUse == automaticInUse(setup))
     #expect(setup.runs == [["version", "--format", "json"], ["watch", "--help"]])
@@ -321,13 +355,13 @@ struct AIDevClientTests {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = client(setup)
-    _ = await client.prepareLive(setup.target("implemented"))
-    _ = await client.prepareLive(setup.target("draft"))
+    _ = await client.prepareLive(projectPath: setup.project.path)
+    _ = await client.prepareLive(projectPath: setup.project.path)
     _ = await client.observe(setup.target("draft"))
     #expect(setup.runs.filter { $0 == ["watch", "--help"] }.count == 1)
     try FileManager.default.setAttributes(
       [.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: setup.installed.path)
-    _ = await client.prepareLive(setup.target("implemented"))
+    _ = await client.prepareLive(projectPath: setup.project.path)
     #expect(setup.runs.filter { $0 == ["watch", "--help"] }.count == 2)
     #expect(setup.runs.filter { $0.first == "version" }.count == 2)
   }
@@ -344,7 +378,7 @@ struct AIDevClientTests {
     try Data("2\n".utf8).write(to: helpCase.appending(path: "exit"))
     let client = client(setup, watchHelpCase: helpCase)
     #expect(
-      await client.prepareLive(setup.target("implemented"))
+      await client.prepareLive(projectPath: setup.project.path)
         == .unsupported(inUse: automaticInUse(setup)))
   }
 
@@ -354,12 +388,10 @@ struct AIDevClientTests {
     defer { TestSupport.cleanUp(setup.root) }
     let client = client(setup)
     #expect(
-      await client.prepareLive(ObservationTarget(projectPath: nil, featureID: "draft")) == .notReady
+      await client.prepareLive(projectPath: nil) == .notReady
     )
     #expect(
-      await client.prepareLive(
-        ObservationTarget(
-          projectPath: setup.root.appending(path: "missing").path, featureID: "draft"))
+      await client.prepareLive(projectPath: setup.root.appending(path: "missing").path)
         == .notReady)
     let tooOld = AIDevClient(
       runner: ProcessRunner(timeout: .seconds(2)),
@@ -367,12 +399,12 @@ struct AIDevClientTests {
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(
         versionCase: TestSupport.synthetic.appending(path: "version-too-old"), argvLog: setup.log))
-    #expect(await tooOld.prepareLive(setup.target("draft")) == .notReady)
+    #expect(await tooOld.prepareLive(projectPath: setup.project.path) == .notReady)
     #expect(!setup.runs.contains(["watch", "--help"]))
 
     let empty = try Setup(installFake: false)
     defer { TestSupport.cleanUp(empty.root) }
-    #expect(await self.client(empty).prepareLive(empty.target("draft")) == .notReady)
+    #expect(await self.client(empty).prepareLive(projectPath: empty.project.path) == .notReady)
   }
 
   // MARK: Manual path (spec 002 research W8, FR-014, FR-015)
@@ -391,12 +423,12 @@ struct AIDevClientTests {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = setup.client()
-    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    #expect(await client.observe(setup.target("draft")) == (try expectedProject()))
     let copy = try manualCopy(setup)
     await client.setManualPath(copy.path)
     // The automatic one is gone: only the manual copy can answer.
     try FileManager.default.removeItem(at: setup.installed)
-    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    #expect(await client.observe(setup.target("draft")) == (try expectedProject()))
     #expect(setup.runs.filter { $0.first == "version" }.count == 2)
     #expect(
       await client.inUse
@@ -433,7 +465,7 @@ struct AIDevClientTests {
     #expect(
       await client.inUse
         == AIDevInUse(path: missing, version: nil, source: .manual(path: missing), usable: false))
-    #expect(await client.prepareLive(setup.target("draft")) == .notReady)
+    #expect(await client.prepareLive(projectPath: setup.project.path) == .notReady)
     #expect(setup.runs.isEmpty)
   }
 
@@ -442,15 +474,15 @@ struct AIDevClientTests {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
     let client = client(setup)
-    _ = await client.prepareLive(setup.target("draft"))
+    _ = await client.prepareLive(projectPath: setup.project.path)
     // The same file, set by hand: same cache key, so only forgetting runs version and probe again.
     await client.setManualPath(setup.installed.path)
-    _ = await client.prepareLive(setup.target("draft"))
+    _ = await client.prepareLive(projectPath: setup.project.path)
     #expect(setup.runs.filter { $0.first == "version" }.count == 2)
     #expect(setup.runs.filter { $0 == ["watch", "--help"] }.count == 2)
     #expect(await client.inUse?.source == .manual(path: setup.installed.path))
     await client.setManualPath(nil)
-    #expect(await client.observe(setup.target("draft")) == report("draft", .stateReported(.draft)))
+    #expect(await client.observe(setup.target("draft")) == (try expectedProject()))
     #expect(setup.runs.filter { $0.first == "version" }.count == 3)
     #expect(await client.inUse == automaticInUse(setup))
   }
@@ -474,14 +506,14 @@ struct AIDevClientTests {
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(argvLog: setup.log, watchHelpCase: helpCase))
-    guard case .unsupported = await client.prepareLive(setup.target("implemented")) else {
+    guard case .unsupported = await client.prepareLive(projectPath: setup.project.path) else {
       Issue.record("expected unsupported")
       return
     }
     // The help text is normal again; the file itself did not change.
     try FileManager.default.removeItem(at: helpCase)
     try FileManager.default.copyItem(at: TestSupport.watchHelpCase, to: helpCase)
-    guard case .ready = await client.prepareLive(setup.target("implemented")) else {
+    guard case .ready = await client.prepareLive(projectPath: setup.project.path) else {
       Issue.record("expected ready after a probe that completes")
       return
     }
@@ -541,12 +573,4 @@ struct AIDevClientTests {
     let inUse = await client.inUse
     #expect(inUse == nil || inUse?.path == setup.installed.path, "\(String(describing: inUse))")
   }
-}
-
-/// The real case names, shared with NEOCoreTests' list (which this target cannot import).
-enum Fixtures {
-  static let allRealCases = [
-    "draft", "specified", "planned", "tasked", "implemented", "approved", "abandoned",
-    "feature-unknown", "state-invalid", "usage-whitespace-id",
-  ]
 }

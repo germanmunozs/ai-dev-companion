@@ -6,6 +6,43 @@ Aquí se registran todos los cambios importantes de NEO. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), y las versiones siguen
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+NEO ahora observa todas las features del proyecto, y tiene una burbuja y un panel.
+
+### Añadido
+
+- **Una burbuja** (ANP-22, spec 006). Al dejar el puntero sobre NEO, una línea dice qué feature te necesita y
+  por qué. No toma el teclado ni recibe clics.
+- **Un panel con cuatro pestañas** (ANP-22, spec 006). Se abre con un clic en NEO o con **Abrir panel** en su
+  menú. Es de solo lectura: nada de lo que hay en él cambia tu proyecto.
+  - **Ahora** muestra lo que dice `ai-dev workflow guide` de la feature elegida: su estado, la siguiente
+    actividad, el agente que le toca, los artefactos que faltan y los comandos, que puedes copiar.
+  - **Features** lista todas las features con su estado y su siguiente paso. Al elegir una, pasa a ser la
+    feature elegida.
+  - **Agentes** muestra los agentes, si cada uno está disponible y quién tiene cada rol.
+  - **Entorno** muestra todas las comprobaciones de `ai-dev doctor` y cómo arreglar las que fallan.
+- **El panel se maneja con el teclado y con VoiceOver**, en inglés y en español.
+- **Un atajo global opcional** que abre y cierra el panel desde cualquier app. Al principio no hay ninguno:
+  elígelo con **Fijar atajo del panel…** en el menú. No necesita permisos.
+
+### Cambiado
+
+- La cara de NEO muestra el estado más urgente de **todas las features** del proyecto, no solo de la elegida.
+  *Sugerente* sigue mirando solo la elegida. Cuando una feature no se puede leer, NEO muestra *Desconocida* y
+  la nombra, salvo que otra espere tu revisión.
+- *Celebración* vale para la aprobación registrada de cualquier feature del proyecto.
+- Un clic en NEO abre el panel; antes no hacía nada.
+- Cuando no hay actualización en vivo, NEO lee el proyecto entero con `ai-dev watch --once` cada 30 segundos.
+
+### Corregido
+
+- Abierto desde el Finder, NEO podía decir que faltaban agentes o Spec Kit aunque estuvieran instalados. Ahora
+  ai-dev también los busca en `~/.local/bin`, `/opt/homebrew/bin` y `/usr/local/bin`. Los agentes instalados en
+  otro sitio, como las carpetas de `nvm`, siguen sin encontrarse.
+- Tras cambiar de proyecto o de feature, todavía podía mostrarse una respuesta tardía de la anterior (ANP-18,
+  spec 002).
+
 ## [0.2.0] - 2026-12-20
 
 NEO ahora muestra el más urgente de sus estados para la feature que observa.

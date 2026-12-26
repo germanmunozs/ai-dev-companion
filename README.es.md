@@ -31,6 +31,28 @@ escribe los archivos de ai-dev y nunca cambia el estado de una feature.
   ([medición](specs/004-state-engine/evidence.md#t041--idle-measurement-2026-12-19)).
 - **En inglés y español,** según el idioma del sistema.
 
+## En la próxima versión
+
+Esto está en el código fuente, pero no en la descarga de la v0.2.0:
+
+- **NEO observa todas las features del proyecto.** Su cara muestra la más urgente, por ejemplo una feature que
+  espera tu revisión mientras trabajas en otra.
+- **Una burbuja.** Deja el puntero sobre NEO para leer qué feature te necesita y por qué.
+- **Un panel.** Haz clic en NEO para abrirlo. Tiene cuatro pestañas: *Ahora* (lo que ai-dev recomienda para la
+  feature elegida, con sus comandos listos para copiar), *Features*, *Agentes* y *Entorno*. Es de solo lectura.
+- **Un atajo global opcional** para abrir el panel. Se fija con **Fijar atajo del panel…** en el menú de NEO. Al
+  principio no hay ninguno, y no necesita permisos.
+
+El panel se maneja sin el puntero, y con VoiceOver:
+
+| Tecla | Qué hace |
+|---|---|
+| ← → o ⌘1 a ⌘4 | Cambia de pestaña. |
+| ↑ ↓, Tab, Inicio, Fin | Recorre las filas. ↑ y ↓ también desplazan una fila larga. |
+| Retorno o Espacio | Hace lo mismo que el botón de la fila, como elegir una feature. |
+| ⌘C | Copia el texto seleccionado, o el comando de la fila. |
+| Escape | Cierra el panel y vuelve a la app que estabas usando. |
+
 ## Requisitos
 
 - macOS 14 Sonoma o posterior, en Apple Silicon o Intel.

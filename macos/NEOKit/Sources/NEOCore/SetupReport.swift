@@ -121,6 +121,13 @@ public struct SetupReport: Sendable, Equatable {
     return .report(report)
   }
 
+  /// A watch `setup` object, which carries no exit code: validated with the one its outcome implies.
+  public static func validated(setupObject: Data) -> SetupReport? {
+    let invalid = Outcome.configurationInvalid.rawValue
+    let isInvalid = jsonObject(setupObject)?["outcome"] as? String == invalid
+    return validated(exitCode: isInvalid ? 1 : 0, standardOutput: setupObject)
+  }
+
   private static func validated(exitCode: Int32, standardOutput: Data) -> SetupReport? {
     guard let object = jsonObject(standardOutput),
       object["schema_version"] as? String == schema,

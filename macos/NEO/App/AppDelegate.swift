@@ -8,6 +8,8 @@ import NEOCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var windowController: NotchWindowController?
+  private var bubbleController: BubbleWindowController?
+  private var panelController: PanelWindowController?
   private var refresher: StatusRefresher?
   private var viewModel: NEOViewModel?
 
@@ -32,12 +34,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.refresher = refresher
     let viewModel = NEOViewModel(service: refresher, screens: LiveScreens(), events: events)
     self.viewModel = viewModel
+    let guide = GuideReader(
+      observation: { refresher.snapshot },
+      read: { project, id in await client.guide(project: project, featureID: id) })
+    let dialogs = TargetDialogs()
+    let panelViewModel = PanelViewModel(
+      service: refresher, guide: guide, neo: viewModel, dialogs: dialogs, effects: AppKitEffects())
+    panelController = PanelWindowController(viewModel: panelViewModel)
+    let shortcut = ShortcutViewModel(
+      preferences: ShortcutSettings(), hotKey: PanelHotKey { panelViewModel.toggle() },
+      dialog: ShortcutDialog(), panel: panelViewModel)
     let menuViewModel = MenuViewModel(
-      service: refresher, preferences: settings, dialogs: TargetDialogs(), effects: AppKitEffects())
-    let controller = NotchWindowController(viewModel: viewModel, menuViewModel: menuViewModel)
-    windowController = controller
+      service: refresher, preferences: settings,
+      dialogs: PanelHidingDialogs(dialogs: dialogs, panel: panelViewModel),
+      effects: AppKitEffects(), panel: panelViewModel, shortcut: shortcut)
+    let bubbleViewModel = BubbleViewModel(neo: viewModel, isPanelOpen: { panelViewModel.isOpen })
+    bubbleController = BubbleWindowController(viewModel: bubbleViewModel)
+    windowController = NotchWindowController(
+      viewModel: viewModel, menuViewModel: menuViewModel, bubbleViewModel: bubbleViewModel,
+      panelViewModel: panelViewModel)
     // NEO appears with the *Unknown* face at once, then shows each status ai-dev reports (US3).
     viewModel.start()
+    shortcut.restore()
     refresher.start()
   }
 
