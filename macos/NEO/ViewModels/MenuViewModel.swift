@@ -17,9 +17,12 @@ struct MenuItem: Equatable {
 
 /// Everything the menu can do. Nothing approves or abandons a feature (FR-014; CLAUDE.md rule 3).
 enum MenuIntent: Equatable, CaseIterable {
+  case openPanel
   case refresh
   case chooseProject
   case chooseFeature
+  case setShortcut
+  case removeShortcut
   case setAIDevPath
   case useAutomaticSearch
   case openInstallPage
@@ -51,21 +54,26 @@ final class MenuViewModel {
   @ObservationIgnored private let preferences: any ObservationPreferences
   @ObservationIgnored private let dialogs: any TargetDialogPresenting
   @ObservationIgnored private let effects: any AppEffects
+  @ObservationIgnored private let panel: any PanelCommands
+  @ObservationIgnored private let shortcut: ShortcutViewModel
   @ObservationIgnored private let text: StatusText
 
   init(
     service: any ObservationService, preferences: any ObservationPreferences,
-    dialogs: any TargetDialogPresenting, effects: any AppEffects, text: StatusText = StatusText()
+    dialogs: any TargetDialogPresenting, effects: any AppEffects,
+    panel: any PanelCommands, shortcut: ShortcutViewModel, text: StatusText = StatusText()
   ) {
     self.service = service
     self.preferences = preferences
     self.dialogs = dialogs
     self.effects = effects
+    self.panel = panel
+    self.shortcut = shortcut
     self.text = text
   }
 
-  /// The menu, in v0.1.0's order. Titles are plain strings: project text can never become markup
-  /// (FR-020).
+  /// The menu, in v0.1.0's order, with "Open Panel" after the status and the panel's shortcut before
+  /// ai-dev's path (spec 006). Titles are plain strings: project text can never become markup (FR-020).
   var entries: [MenuEntry] {
     let snapshot = service.snapshot
     var entries: [MenuEntry] = []
@@ -74,6 +82,7 @@ final class MenuViewModel {
     }
 
     add(text.menu(snapshot.status))
+    add(text.localized("menu.openPanel"), .openPanel)
     add(text.localized("menu.refreshNow"), .refresh)
     entries.append(.separator)
     add(text.localized("menu.chooseProject"), .chooseProject)
@@ -89,6 +98,13 @@ final class MenuViewModel {
     // Spec 002 FR-015: which ai-dev NEO uses and how it learns about changes now.
     add(text.aiDevLine(snapshot.inUse))
     add(text.menuMode(snapshot.mode))
+    if let current = shortcut.current {
+      add(text.changeShortcut(current.display), .setShortcut)
+      add(text.localized("menu.removeShortcut"), .removeShortcut)
+      if !shortcut.isWorking { add(text.localized("menu.shortcutNotWorking")) }
+    } else {
+      add(text.localized("menu.setShortcut"), .setShortcut)
+    }
     add(text.localized("menu.setAIDevPath"), .setAIDevPath)
     if preferences.manualAIDevPath != nil {
       add(text.localized("menu.useAutomaticSearch"), .useAutomaticSearch)
@@ -106,8 +122,11 @@ final class MenuViewModel {
   /// (CLAUDE.md rule 3), never in a view.
   func perform(_ intent: MenuIntent) {
     switch intent {
+    case .openPanel:
+      panel.open()
     case .refresh:
       service.requestRefresh()
+      panel.refreshGuide()
     case .chooseProject:
       let target = preferences.target
       guard let path = dialogs.chooseProject(current: target.projectPath) else { return }
@@ -116,6 +135,10 @@ final class MenuViewModel {
       let target = preferences.target
       guard let featureID = dialogs.chooseFeature(current: target.featureID ?? "") else { return }
       service.updateTarget(projectPath: target.projectPath ?? "", featureID: featureID)
+    case .setShortcut:
+      shortcut.change()
+    case .removeShortcut:
+      shortcut.remove()
     case .setAIDevPath:
       guard let path = dialogs.chooseAIDev(current: preferences.manualAIDevPath) else { return }
       service.updateAIDevPath(path)

@@ -1,0 +1,4 @@
+watch
+--format
+json
+--once

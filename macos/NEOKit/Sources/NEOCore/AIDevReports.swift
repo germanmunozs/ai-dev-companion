@@ -293,12 +293,23 @@ public struct EnvironmentReport: Sendable, Equatable {
     public var id: String
     /// ai-dev's check name, shown verbatim.
     public var name: String
+    /// ai-dev's grouping, shown verbatim.
+    public var area: String
     public var failed: Bool
+    /// Why it fails and what to do about it, verbatim; empty when it passes.
+    public var explanation: String
+    public var remediation: String
 
-    public init(id: String, name: String, failed: Bool) {
+    public init(
+      id: String, name: String, area: String = "", failed: Bool, explanation: String = "",
+      remediation: String = ""
+    ) {
       self.id = id
       self.name = name
+      self.area = area
       self.failed = failed
+      self.explanation = explanation
+      self.remediation = remediation
     }
   }
 
@@ -326,8 +337,8 @@ public struct EnvironmentReport: Sendable, Equatable {
   }
 
   /// A watch `environment` object, or a `doctor` report without its exit code: `overall` is `ready` or
-  /// `not_ready`, `checks` is non-empty with string `id`, `name` and `status` (`pass` or `fail`), and
-  /// `ready` holds exactly when no check fails. Unknown members are ignored. Anything else is nil.
+  /// `not_ready`, `checks` is non-empty with string `id`, `name`, `area`, `explanation`, `remediation`
+  /// and `status` (`pass` or `fail`), and `ready` holds exactly when no check fails. Unknown members are ignored. Anything else is nil.
   public static func validated(environmentObject: Data) -> EnvironmentReport? {
     guard let object = jsonObject(environmentObject),
       let overall = object["overall"] as? String, overall == "ready" || overall == "not_ready",
@@ -338,9 +349,15 @@ public struct EnvironmentReport: Sendable, Equatable {
       guard let fields = item as? [String: Any],
         let id = fields["id"] as? String,
         let name = fields["name"] as? String,
+        let area = fields["area"] as? String,
+        let explanation = fields["explanation"] as? String,
+        let remediation = fields["remediation"] as? String,
         let status = fields["status"] as? String, status == "pass" || status == "fail"
       else { return nil }
-      checks.append(Check(id: id, name: name, failed: status == "fail"))
+      checks.append(
+        Check(
+          id: id, name: name, area: area, failed: status == "fail", explanation: explanation,
+          remediation: remediation))
     }
     let ready = overall == "ready"
     guard ready == !checks.contains(where: \.failed) else { return nil }

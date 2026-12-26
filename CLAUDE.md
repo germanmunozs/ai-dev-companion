@@ -55,6 +55,8 @@ breaks one of them is wrong even if tests pass.
 7. **App data stays in the app.** Registered projects, approver id, terminal/editor choices and every
    preference live in the app's own storage (`UserDefaults` / Application Support), never in ai-dev files.
 8. **Public APIs only** (AppKit/SwiftUI/Foundation). No private frameworks, no `dlsym`, no window-server hacks.
+   One exception, approved by the owner on 2026-12-21 ("Permitir esa API", spec 006): the public Carbon function
+   `RegisterEventHotKey`, only for the panel's global shortcut and only in `Views/PanelHotKey.swift` (gate G8, A6).
 9. **Minimal permissions.** No microphone, screen recording, Accessibility (AX) or Automation permission.
    No network traffic except the future, user-approved update check (ANP-31).
 10. **Show ai-dev messages verbatim.** Do not translate, reword or "fix" text that ai-dev returns.
@@ -66,7 +68,9 @@ breaks one of them is wrong even if tests pass.
   `ai-dev version --format json`; `ai-dev watch --help` succeeding is the documented support probe.
 - **Locating the binary:** GUI apps launched from Finder do **not** inherit the shell `PATH`. Search the
   process `PATH`, then `~/.local/bin`, then `/opt/homebrew/bin` and `/usr/local/bin`, and allow a manual path
-  in preferences (ANP-15). Resolve to an absolute path once and reuse it.
+  in preferences (ANP-15). Resolve to an absolute path once and reuse it. ai-dev looks for the agents and
+  Spec Kit in the `PATH` it receives, so NEO adds those three folders to the end of the child's `PATH`
+  (spec 006 FR-026).
 - **Exit codes (uniform):** `0` positive result · `1` negative domain result (refusal, not ready, agent
   failure, invalid state) — still valid JSON to interpret · `2` usage error or internal failure → Unknown.
 - **Read-only commands:** `workflow state|next|guide <feature>`, `doctor`, `setup show`, `agents`,
@@ -87,8 +91,13 @@ breaks one of them is wrong even if tests pass.
   - Events: `snapshot`, `feature_added`, `feature_removed`, `workflow_state_changed`, `artifacts_changed`,
     `next_step_changed`, `agents_config_changed`, `environment_changed`, `heartbeat`, `resync_required`,
     `watch_stopped` (`signal` | `project_gone` | `watch_unavailable` | `internal_error`).
-  - If the process dies: relaunch with exponential backoff. If watching is unavailable: poll the read-only
-    commands every 30 s (ANP-18). One `watch` process per registered project (ANP-27).
+  - NEO runs it without `--feature`: one process per project, whose snapshot has every feature, the
+    `setup show` object and the `doctor` object (spec 006). It is the only way to list features.
+  - `ai-dev watch --once --format json` prints the same snapshot and exits. It is the read NEO polls with.
+  - If the process dies: relaunch with exponential backoff. If watching is unavailable: poll with
+    `watch --once` every 30 s (ANP-18). One `watch` process per registered project (ANP-27).
+- **What NEO runs today:** `version`, `watch --help`, `watch` with and without `--once`, and
+  `workflow guide <feature>`, this last one only while the panel shows the Now tab.
 
 ## 5. NEO's nine states
 
@@ -97,8 +106,8 @@ UI names are Spanish in the tickets; code identifiers are English. Priority, hig
 | Priority | Code (`NEOState`) | Jira name | Known triggers (from tickets) |
 |---|---|---|---|
 | 1 | `worried` | Preocupada | `agent_failed`, `execution_failed` (ANP-24) |
-| 2 | `awaitingReview` | Esperando revisión | a feature waits for human review (ANP-9, ANP-22) |
-| 3 | `suggesting` | Sugerente | `workflow next` → `step_recommended` in `draft`…`tasked` (spec 004) |
+| 2 | `awaitingReview` | Esperando revisión | any feature of the project is `implemented` (ANP-9, spec 006) |
+| 3 | `suggesting` | Sugerente | `workflow next` → `step_recommended` in `draft`…`tasked`, chosen feature only (specs 004, 006) |
 | 4 | `working` | Trabajando | an `agent run` launched from NEO is running (ANP-24) |
 | 5 | `unwell` | Indispuesta | a counting `doctor` check fails, or `environment_changed` (spec 004) |
 | 6 | `satisfied` | Satisfecha | `agent_succeeded` (ANP-24) |
@@ -106,9 +115,14 @@ UI names are Spanish in the tickets; code identifiers are English. Priority, hig
 | 8 | `idle` | Reposo | nothing needs attention |
 | — | `unknown` | Desconocida | state cannot be read, see rule 3.5 |
 
+The states cover **every feature of the project** (spec 006 FR-004). Desconocida has two places: a project that
+cannot be read wins over everything; one unreadable feature comes after `awaitingReview` and before
+`suggesting`. The status names the chosen feature if it is among the ones that cause it, otherwise the first in
+ai-dev's order, and says how many others there are.
+
 The engine is a **pure function** (`inputs → NEOState + reason`) tested against the shared fixtures.
 Triggers are decided in `specs/004-state-engine/spec.md` (*Clarifications*, owner's decisions of
-2026-12-18). `claude-integration` or `codex-integration` failing alone does not count while the other
+2026-12-18) and `specs/006-bubble-panel/spec.md` (2026-12-21). `claude-integration` or `codex-integration` failing alone does not count while the other
 passes. Preocupada, Trabajando and Satisfecha are decided by the engine only; the app gives no agent-run
 input until ANP-24. Do not invent new triggers: ask, and record the decision in a spec.
 
@@ -127,11 +141,12 @@ macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observati
   2026-12-08, epic ANP-38). Rule: **View → ViewModel → Model**, nothing points outward.
   - **Model:** `NEOCore`, `AIDevClient`, and in the app the observation service (`StatusRefresher`, no
     presentation state; publishes a snapshot) and the preferences behind a protocol. No AppKit, no SwiftUI.
-  - **ViewModel:** `@MainActor @Observable` classes in the app target (`NEOViewModel`, `MenuViewModel`)
+  - **ViewModel:** `@MainActor @Observable` classes in the app target (`NEOViewModel`, `MenuViewModel`,
+    `BubbleViewModel`, `PanelViewModel`, `ShortcutViewModel`)
     plus presentation helpers (`StatusText`). User actions are *intents* (methods). Never import AppKit or
     SwiftUI. A state-changing action's confirmation is decided here, never in a view (§3 rule 3).
   - **View:** SwiftUI views and the AppKit bridge (`NEOHostingView`, `NotchWindowController`,
-    `NotchPanel`, `StatusMenu`, `TargetDialogs`, `ScreenReader`). Render the ViewModel and send intents;
+    `NotchPanel`, `BubbleWindowController`, `PanelWindow`, `PanelWindowController`, `PanelHotKey`, `StatusMenu`, `TargetDialogs`, `ScreenReader`). Render the ViewModel and send intents;
     never import `AIDevClient`, never call a Model service.
   - **Composition root:** `NEOApp`/`AppDelegate` only create and connect objects; the one declared exception
     to the import rules.
@@ -203,7 +218,7 @@ scripts/test-architecture-gate.sh
 - G8 enforces ADR-007's dependency rule (`specs/003-mvvm-architecture/contracts/architecture.md`):
   every app file is in `App/`, `Model/`, `ViewModels/` or `Views/`; Model and ViewModels import no
   AppKit, SwiftUI or Cocoa; views import no `AIDevClient` and name no Model service type; NEOCore
-  imports only Foundation. `test-architecture-gate.sh` proves the checker on deliberate violations in a
+  imports only Foundation; only `Views/PanelHotKey.swift` imports Carbon. `test-architecture-gate.sh` proves the checker on deliberate violations in a
   temporary copy, then `check-architecture.sh` checks the real tree.
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).

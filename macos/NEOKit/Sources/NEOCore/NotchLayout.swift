@@ -103,16 +103,19 @@ public struct Placement: Sendable, Equatable {
   /// Where the face is drawn, in window-local coordinates. It is vertically centered, so it is the
   /// same rectangle whether the origin is at the top or at the bottom.
   public var faceRect: LayoutRect
+  /// The display's visible area, for the windows under NEO (`PanelLayout`).
+  public var visibleFrame: LayoutRect
 
   public init(
     screenID: UInt32, mode: Mode, windowFrame: LayoutRect, cornerRadius: Double,
-    faceRect: LayoutRect
+    faceRect: LayoutRect, visibleFrame: LayoutRect
   ) {
     self.screenID = screenID
     self.mode = mode
     self.windowFrame = windowFrame
     self.cornerRadius = cornerRadius
     self.faceRect = faceRect
+    self.visibleFrame = visibleFrame
   }
 }
 
@@ -165,7 +168,8 @@ public enum NotchLayout {
       mode: .pill,
       windowFrame: windowFrame,
       cornerRadius: height / 2,
-      faceRect: faceRect)
+      faceRect: faceRect,
+      visibleFrame: screen.visibleFrame)
   }
 
   private static func notchWing(on screen: ScreenDescriptor, notch: LayoutRect) -> Placement {
@@ -185,6 +189,7 @@ public enum NotchLayout {
       mode: .notchWing,
       windowFrame: windowFrame,
       cornerRadius: height / 3,
-      faceRect: faceRect)
+      faceRect: faceRect,
+      visibleFrame: screen.visibleFrame)
   }
 }

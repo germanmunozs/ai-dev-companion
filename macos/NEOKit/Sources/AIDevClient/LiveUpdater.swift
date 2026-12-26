@@ -4,21 +4,20 @@ import os
 
 /// What the live updater publishes (spec 002 data-model.md, *LiveUpdater*).
 public enum LiveUpdate: Sendable, Equatable {
-  /// A state from the live process, in the shape of a poll, so `StateEngine` is reused unchanged.
-  /// `target` is the target the watch process was started for. The receiver ignores the update unless
-  /// it is still its own: an update yielded before a target change can arrive after it.
-  case observation(ObservationResult, target: ObservationTarget)
+  /// The project after an event, in the shape of a poll. `project` is the path of the project the
+  /// watch process was started for. The receiver ignores the update unless it is still its own: one
+  /// yielded before a change of project can arrive after it.
+  case observation(ObservationResult, project: String)
   case mode(UpdateMode)
   case inUse(AIDevInUse?)
-  /// A recorded human approval (CLAUDE.md §3 rule 4) of the feature of `target`, the target the
-  /// watch process was started for, yielded just before the observation of the same event (spec 004
-  /// research E8). The receiver takes the instant, and ignores it unless `target` is still its own,
-  /// as for an observation.
-  case recordedApproval(target: ObservationTarget)
+  /// A recorded human approval (CLAUDE.md §3 rule 4) of `feature`, yielded just before the
+  /// observation of the same event (spec 004 research E8). The receiver takes the instant, and checks
+  /// `project` as for an observation.
+  case recordedApproval(feature: String, project: String)
 }
 
-/// Supervises one `ai-dev watch --format json --feature <id>` process for the observed target
-/// (spec 002 research W5, contracts/ai-dev-watch-consumption.md *End of a session*). Anything from an
+/// Supervises one `ai-dev watch --format json` process for the observed project (spec 006 research P1,
+/// spec 002 research W5, contracts/ai-dev-watch-consumption.md *End of a session*). Anything from an
 /// older process is dropped (generation rule).
 public actor LiveUpdater {
   public struct Timing: Sendable {
@@ -45,13 +44,14 @@ public actor LiveUpdater {
   private let timing: Timing
   private let registry: ChildProcessRegistry
 
-  private var target: ObservationTarget?
+  /// The path of the project to watch; nil when none is chosen.
+  private var projectPath: String?
   /// Increases with every start, stop and failure; events and timers of an older generation are
   /// dropped.
   private var generation = 0
   private var process: StreamingProcess?
   private var reader: Task<Void, Never>?
-  private var session: LiveSession?
+  private var session: ProjectSession?
   private var mode: UpdateMode = .off
   private var backoff: Backoff
   /// When the current process started, for the backoff's reset rule.
@@ -73,14 +73,14 @@ public actor LiveUpdater {
     (updates, continuation) = AsyncStream<LiveUpdate>.makeStream()
   }
 
-  /// Stops the current process, then prepares and starts one for `target`.
-  public func setTarget(_ target: ObservationTarget) async {
-    self.target = target
+  /// Stops the current process, then prepares and starts one for the project at `path`.
+  public func setProject(_ path: String?) async {
+    projectPath = path
     backoff.reset()
     await restart()
   }
 
-  /// The ai-dev in use changed: same as a new target.
+  /// The ai-dev in use changed: same as a new project.
   public func aiDevChanged() async {
     backoff.reset()
     await restart()
@@ -104,13 +104,10 @@ public actor LiveUpdater {
     generation += 1
     let current = generation
     await stopProcess()
-    guard let target else {
-      publishMode(.off)
-      return
-    }
-    let preparation = await client.prepareLive(target)
+    let projectPath = self.projectPath
+    let preparation = await client.prepareLive(projectPath: projectPath)
     let inUse = await client.inUse
-    // A newer setTarget, aiDevChanged, retryNow or stop took over while preparing (checked after the
+    // A newer setProject, aiDevChanged, retryNow or stop took over while preparing (checked after the
     // last await, so a stale restart never starts a process: code review G9).
     guard current == generation else { return }
     continuation.yield(.inUse(inUse))
@@ -119,21 +116,18 @@ public actor LiveUpdater {
       publishMode(.off)
     case .unsupported:
       publishMode(.unsupported)
-    case .ready(let executable, let project, let featureID, _):
+    case .ready(let executable, let directory, _):
       publishMode(.starting)
       start(
-        executable: executable, project: project, featureID: featureID, target: target,
+        executable: executable, directory: directory, project: projectPath ?? "",
         generation: current)
     }
   }
 
-  private func start(
-    executable: URL, project: URL, featureID: String, target: ObservationTarget,
-    generation current: Int
-  ) {
+  private func start(executable: URL, directory: URL, project: String, generation current: Int) {
     let process = StreamingProcess(killGrace: timing.killGrace, registry: registry)
     self.process = process
-    session = LiveSession(featureID: featureID)
+    session = ProjectSession()
     startedAt = .now
     acceptedLine = false
     armStallTimer(generation: current)
@@ -141,23 +135,20 @@ public actor LiveUpdater {
       guard
         let stream = await process.start(
           executable: executable,
-          // The id is one argv element of its own, read as the value of --feature.
-          arguments: ["watch", "--format", "json", "--feature", featureID],
-          currentDirectory: project,
+          arguments: ["watch", "--format", "json"],
+          currentDirectory: directory,
           environment: self?.client.environment)
       else {
         await self?.ended(.failure("the live process did not start"), generation: current)
         return
       }
       for await event in stream {
-        await self?.handle(event, featureID: featureID, target: target, generation: current)
+        await self?.handle(event, project: project, generation: current)
       }
     }
   }
 
-  private func handle(
-    _ event: StreamEvent, featureID: String, target: ObservationTarget, generation current: Int
-  ) async {
+  private func handle(_ event: StreamEvent, project: String, generation current: Int) async {
     guard current == generation else { return }
     switch event {
     case .line(let line):
@@ -171,19 +162,14 @@ public actor LiveUpdater {
       let step = session.apply(watchEvent)
       self.session = session
       switch step {
-      case .state(let state, let recordedApproval):
-        // The session's next step and environment travel with the state (spec 004 research E5).
-        let observation = ObservationResult.queried(
-          featureID: featureID,
-          FeatureReads(
-            state: .report(WorkflowStateReport(featureID: featureID, outcome: state)),
-            next: session.next.map { .report($0) },
-            environment: session.environment.map { .report($0) }))
+      case .changed(let snapshot, let approvedFeature):
         Self.log.info(
           "Live observation seq \(watchEvent.seq, privacy: .public) at \(Date.now.timeIntervalSince1970, privacy: .public)"
         )
-        if recordedApproval { continuation.yield(.recordedApproval(target: target)) }
-        continuation.yield(.observation(observation, target: target))
+        if let approvedFeature {
+          continuation.yield(.recordedApproval(feature: approvedFeature, project: project))
+        }
+        continuation.yield(.observation(.project(snapshot), project: project))
         if mode != .live { publishMode(.live) }
       case .nothing:
         break
@@ -214,7 +200,7 @@ public actor LiveUpdater {
     case failure(String)
     /// Restart after the backoff, mode `unavailable`.
     case unavailable(detail: String?, remedy: String?)
-    /// No restart until `retryNow`, `setTarget` or `aiDevChanged`.
+    /// No restart until `retryNow`, `setProject` or `aiDevChanged`.
     case notRetried(NotRetriedCause)
   }
 
@@ -224,7 +210,7 @@ public actor LiveUpdater {
     let ended = generation
     let ranFor = startedAt.map { ContinuousClock.now - $0 } ?? .zero
     await stopProcess()
-    // A newer setTarget, aiDevChanged, retryNow or stop took over while stopping (code review G9).
+    // A newer setProject, aiDevChanged, retryNow or stop took over while stopping (code review G9).
     guard ended == generation else { return }
     switch ending {
     case .failure(let why):

@@ -115,6 +115,10 @@ run_case "A2 import struct AppKit.NSColor in ViewModels" macos/NEO/ViewModels \
 	"import struct AppKit.NSColor" A2
 run_case "A3 import AIDevClient in Views" macos/NEO/Views "import AIDevClient" A3
 run_case "A4 StatusRefresher named in Views" macos/NEO/Views "let _: StatusRefresher? = nil" A4
+run_case "A4 ShortcutSettings named in Views" macos/NEO/Views "let _: ShortcutSettings? = nil" A4
+run_case "A4 GuideReader named in Views" macos/NEO/Views "let _: GuideReader? = nil" A4
+run_case "A6 import Carbon in Views" macos/NEO/Views "import Carbon" A6
+run_case "A6 import Carbon.HIToolbox in App" macos/NEO/App "import Carbon.HIToolbox" A6
 run_case "A5 import os in NEOCore" macos/NEOKit/Sources/NEOCore "import os" A5
 run_case "commented import in ViewModels" macos/NEO/ViewModels "// import AppKit" none
 

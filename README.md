@@ -30,6 +30,28 @@ reads or writes ai-dev's files and never changes a feature's state.
   ([measurement](specs/004-state-engine/evidence.md#t041--idle-measurement-2026-12-19)).
 - **English and Spanish,** following the system language.
 
+## In the next version
+
+This is in the source code but not in the v0.2.0 download:
+
+- **NEO watches every feature of the project.** Its face shows the most urgent one, for example a feature that
+  waits for your review while you work on another.
+- **A bubble.** Rest the pointer on NEO to read which feature needs you and why.
+- **A panel.** Click NEO to open it. It has four tabs: *Now* (what ai-dev recommends for the chosen feature, with
+  its commands ready to copy), *Features*, *Agents* and *Environment*. It is read-only.
+- **An optional global shortcut** to open the panel. Set it with **Set Panel Shortcut…** in NEO's menu. There is
+  none at first, and it needs no permission.
+
+The panel works without the pointer, and with VoiceOver:
+
+| Key | What it does |
+|---|---|
+| ← → or ⌘1 to ⌘4 | Changes the tab. |
+| ↑ ↓, Tab, Home, End | Moves through the rows. ↑ and ↓ also scroll a long one. |
+| Return or Space | Does what the row's button does, such as choosing a feature. |
+| ⌘C | Copies the selected text, or the row's command. |
+| Escape | Closes the panel and returns to the app you were using. |
+
 ## Requirements
 
 - macOS 14 Sonoma or later, on Apple Silicon or Intel.

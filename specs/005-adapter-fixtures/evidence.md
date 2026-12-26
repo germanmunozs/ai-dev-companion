@@ -282,6 +282,7 @@ package tests, app build and app tests with 0 warnings.
   The owner merged it on 2026-12-21 (`23803bc`).
 - Jira: evidence comments 10069 on ANP-16 and 10070 on ANP-17. Both tickets stay open for their Python
   halves.
+- Later, the Python halves moved to their own tickets, ANP-46 and ANP-47.
 - The CI run of the merge on `dev` (50896211586) failed in G3, in spec 002's `LiveUpdaterTests/newTarget`.
   The test took the number of updates already collected as the boundary, so an update published before the
   target change but received late counted as published after it. Reproduced with a collector 600 ms late. The

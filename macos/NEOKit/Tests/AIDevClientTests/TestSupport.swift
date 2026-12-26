@@ -1,4 +1,5 @@
 import Foundation
+import NEOCore
 
 /// Paths and helpers shared by the AIDevClient integration tests (research R18).
 enum TestSupport {
@@ -19,8 +20,15 @@ enum TestSupport {
 
   static let realFixturesV070 = repositoryRoot.appending(path: "fixtures/ai-dev/v0.7.0")
   static let nextCases = realFixturesV070.appending(path: "workflow-next")
-  static let doctorCodexOnly = realFixturesV070.appending(path: "doctor/codex-integration-only")
   static let doctorAllPass = synthetic.appending(path: "doctor/all-pass")
+
+  // MARK: workflow guide (spec 005 and spec 006)
+
+  static let guideCases = realFixturesV070.appending(path: "workflow-guide")
+
+  // MARK: ai-dev watch for the whole project (spec 006)
+
+  static let projectSnapshot = realFixturesV070.appending(path: "watch/project-snapshot")
 
   // MARK: ai-dev watch (spec 002, contracts/fixtures-and-fake.md)
 
@@ -42,6 +50,16 @@ enum TestSupport {
     return URL(fileURLWithPath: String(cString: real), isDirectory: true)
   }
 
+  /// The project a case's first line gives.
+  static func project(_ caseDirectory: URL) throws -> ProjectSnapshot {
+    let output = try Data(contentsOf: caseDirectory.appending(path: "stdout"))
+    let line = output.split(separator: UInt8(ascii: "\n")).first.map { Data($0) }
+    guard case .snapshot(let project) = line.flatMap(WatchEvent.decode)?.kind else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    return project
+  }
+
   static func cleanUp(_ url: URL) {
     try? FileManager.default.removeItem(at: url)
   }
@@ -54,8 +72,13 @@ enum TestSupport {
     doctorCase: URL = doctorAllPass,
     argvLog: URL? = nil,
     delay: String? = nil,
+    onceDelay: String? = nil,
     watchHelpCase: URL? = watchHelpCase,
     watchCases: URL? = nil,
+    projectWatchCase: URL? = nil,
+    projectOnceCase: URL? = projectSnapshot,
+    guideCase: URL? = nil,
+    guideDelay: String? = nil,
     lineDelay: String? = nil,
     watchHold: Bool = false
   ) -> [String: String] {
@@ -67,7 +90,14 @@ enum TestSupport {
     if let argvLog { environment["FAKE_AIDEV_ARGV_LOG"] = argvLog.path }
     if let delay { environment["FAKE_AIDEV_DELAY"] = delay }
     if let watchHelpCase { environment["FAKE_AIDEV_WATCH_HELP_CASE"] = watchHelpCase.path }
+    if let onceDelay { environment["FAKE_AIDEV_ONCE_DELAY"] = onceDelay }
     if let watchCases { environment["FAKE_AIDEV_WATCH_CASES"] = watchCases.path }
+    if let projectWatchCase {
+      environment["FAKE_AIDEV_PROJECT_WATCH_CASE"] = projectWatchCase.path
+    }
+    if let projectOnceCase { environment["FAKE_AIDEV_PROJECT_ONCE_CASE"] = projectOnceCase.path }
+    if let guideCase { environment["FAKE_AIDEV_GUIDE_CASE"] = guideCase.path }
+    if let guideDelay { environment["FAKE_AIDEV_GUIDE_DELAY"] = guideDelay }
     if let lineDelay { environment["FAKE_AIDEV_LINE_DELAY"] = lineDelay }
     if watchHold { environment["FAKE_AIDEV_WATCH_HOLD"] = "1" }
     return environment

@@ -17,6 +17,8 @@ spec 002; las formas `workflow next` y `doctor` vienen de la spec 004
 | `doctor --format json` | reproduce `$FAKE_AIDEV_DOCTOR_CASE` (spec 004) |
 | `workflow guide …`, `setup show …`, `agents --format …`, `agent select …`, `agent run …`, `workflow approve …`, `workflow abandon …` | reproduce el caso que indica la variable de la orden (abajo) si los argumentos son exactamente los del `argv` del caso; si no, la línea de uso, código 2 (spec 005). `agent run`, `approve` y `abandon` solo reproducen archivos: no se ejecuta ni se decide nada |
 | `watch --help` | reproduce `$FAKE_AIDEV_WATCH_HELP_CASE` |
+| `watch --format json` (exactamente estos 3 argumentos) | reproduce `$FAKE_AIDEV_PROJECT_WATCH_CASE` como la forma con `--feature` de abajo (spec 006) |
+| `watch --format json --once` (exactamente estos 4 argumentos) | reproduce `$FAKE_AIDEV_PROJECT_ONCE_CASE` (spec 006) |
 | `watch --format json --feature <id>` (exactamente estos 5 argumentos) | reproduce `$FAKE_AIDEV_WATCH_CASES/<id>/stdout` línea por línea, esperando `FAKE_AIDEV_LINE_DELAY` segundos antes de cada línea (una última línea sin terminar queda sin terminar). Después, con `FAKE_AIDEV_WATCH_HOLD` definida, sigue corriendo hasta recibir una señal; ante SIGTERM imprime una línea `watch_stopped` `signal` con el `seq` siguiente y sale con 0. Sin ella, escribe el `stderr` del caso y sale con su `exit`. Un id vacío, `.`, `..` o que contiene `/` reproduce `$FAKE_AIDEV_WATCH_CASES/usage/`; un id sin directorio de caso recibe la línea de uso, código 2 |
 | cualquier otra cosa | una línea de uso en la salida de error, código 2 |
 
@@ -36,7 +38,11 @@ spec 002; las formas `workflow next` y `doctor` vienen de la spec 004
 | `FAKE_AIDEV_DELAY` | no | segundos de espera antes de responder |
 | `FAKE_AIDEV_ARGV_LOG` | no | archivo al que cada ejecución añade sus argumentos, uno por línea, y luego una línea vacía |
 | `FAKE_AIDEV_WATCH_HELP_CASE` | para `watch --help` | directorio de caso que se reproduce para `watch --help`, normalmente `fixtures/ai-dev/v0.5.2/watch/help` |
-| `FAKE_AIDEV_WATCH_CASES` | para `watch --format json` | directorio de casos de watch nombrados por id de feature; los tests copian un escenario de [synthetic/watch/](synthetic/watch/) o de `fixtures/ai-dev/v0.5.2/watch/` bajo el id que observan |
+| `FAKE_AIDEV_WATCH_CASES` | para `watch --format json --feature` | directorio de casos de watch nombrados por id de feature; los tests copian un escenario de [synthetic/watch/](synthetic/watch/) o de `fixtures/ai-dev/v0.5.2/watch/` bajo el id que observan |
+| `FAKE_AIDEV_PROJECT_WATCH_CASE` | para `watch --format json` | directorio del caso que se reproduce: un caso `project-*` de `fixtures/ai-dev/v0.7.0/watch/` o de [synthetic/watch/](synthetic/watch/) |
+| `FAKE_AIDEV_PROJECT_ONCE_CASE` | para `watch --format json --once` | lo mismo, para una lectura |
+| `FAKE_AIDEV_ONCE_DELAY` | no | segundos de espera antes de responder solo a `watch --format json --once` (0 si falta) |
+| `FAKE_AIDEV_GUIDE_DELAY` | no | segundos de espera antes de responder solo a `workflow guide` (0 si falta) |
 | `FAKE_AIDEV_LINE_DELAY` | no | segundos de espera antes de cada línea de watch (por defecto 0) |
 | `FAKE_AIDEV_WATCH_HOLD` | no | si está definida, sigue corriendo tras la última línea de watch hasta recibir una señal |
 

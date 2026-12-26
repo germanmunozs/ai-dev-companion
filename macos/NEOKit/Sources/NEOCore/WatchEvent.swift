@@ -4,17 +4,6 @@ import Foundation
 /// (spec 002 data-model.md, *WatchEvent*).
 public typealias FeatureState = WorkflowStateReport.Outcome
 
-/// One feature of a `snapshot` or `feature_added` (spec 004 research E5): its state and its next step.
-public struct WatchFeature: Sendable, Equatable {
-  public var state: FeatureState
-  public var next: NextStepReport
-
-  public init(state: FeatureState, next: NextStepReport) {
-    self.state = state
-    self.next = next
-  }
-}
-
 /// Why `ai-dev watch` stopped (`watch_stopped` `reason`).
 public enum StopReason: Sendable, Equatable {
   case signal
@@ -35,8 +24,6 @@ public enum StopReason: Sendable, Equatable {
   }
 }
 
-/// One accepted line of `ai-dev watch --format json` (spec 002 data-model.md, research W2,
-/// contracts/ai-dev-watch-consumption.md *Line acceptance*).
 /// The `decision` of a `workflow_state_changed`'s `human_gate` (spec 004 research E8). Only the
 /// decision is read; `approver`, `reason` and the rest never are.
 public enum HumanGateDecision: Sendable, Equatable {
@@ -54,15 +41,19 @@ public enum HumanGateDecision: Sendable, Equatable {
   }
 }
 
+/// One accepted line of `ai-dev watch --format json` (spec 002 research W2, spec 006
+/// contracts/ai-dev-project-consumption.md).
 public struct WatchEvent: Sendable, Equatable {
   public enum Kind: Sendable, Equatable {
-    /// Features keyed by feature id, and the project's environment.
-    case snapshot(features: [String: WatchFeature], environment: EnvironmentReport)
+    case snapshot(ProjectSnapshot)
     /// `humanGate` is nil when `human_gate` is absent or null.
     case workflowStateChanged(feature: String, state: FeatureState, humanGate: HumanGateDecision?)
-    case featureAdded(feature: String, WatchFeature)
+    case featureAdded(ProjectFeature)
     case featureRemoved(feature: String)
     case nextStepChanged(feature: String, next: NextStepReport)
+    case artifactsChanged(feature: String, [ArtifactStatus])
+    /// The project's full agent setup.
+    case agentsConfigChanged(SetupReport)
     /// The project's full environment after a check changed (spec 004 US3); `checks` is not read.
     case environmentChanged(environment: EnvironmentReport)
     case resyncRequired
@@ -85,8 +76,8 @@ public struct WatchEvent: Sendable, Equatable {
   }
 
   /// The event of one line without its `\n`, or nil when the contract rejects it. Only the members
-  /// NEO uses are read; of `human_gate` only `decision`, and `from`, `to`, `time` and `project` never. A present but
-  /// malformed `next` or `environment` rejects the line (spec 004 research E5).
+  /// NEO uses are read: of `human_gate` only `decision`, and `from`, `to`, `time` and `project` never.
+  /// One missing or malformed member rejects the line (spec 006 research P4).
   public static func decode(line: Data) -> WatchEvent? {
     guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
       object["schema_version"] as? String == schema,
@@ -102,17 +93,14 @@ public struct WatchEvent: Sendable, Equatable {
     switch type {
     case "snapshot":
       guard let entries = data["features"] as? [Any],
+        let setup = setup(data["setup"]),
         let environment = environment(data["environment"])
       else { return nil }
-      var features: [String: WatchFeature] = [:]
-      for entry in entries {
-        guard let entry = entry as? [String: Any],
-          let feature = entry["feature"] as? String,
-          let watchFeature = watchFeature(entry, feature: feature)
-        else { return nil }
-        features[feature] = watchFeature
-      }
-      return .snapshot(features: features, environment: environment)
+      let features = entries.compactMap(feature)
+      guard features.count == entries.count,
+        let project = ProjectSnapshot(features: features, setup: setup, environment: environment)
+      else { return nil }
+      return .snapshot(project)
     case "workflow_state_changed":
       guard let feature = data["feature"] as? String,
         let state = state(data["state"], feature: feature),
@@ -120,10 +108,14 @@ public struct WatchEvent: Sendable, Equatable {
       else { return nil }
       return .workflowStateChanged(feature: feature, state: state, humanGate: humanGate)
     case "feature_added":
+      return feature(data).map { .featureAdded($0) }
+    case "artifacts_changed":
       guard let feature = data["feature"] as? String,
-        let watchFeature = watchFeature(data, feature: feature)
+        let artifacts = artifacts(data["artifacts"])
       else { return nil }
-      return .featureAdded(feature: feature, watchFeature)
+      return .artifactsChanged(feature: feature, artifacts)
+    case "agents_config_changed":
+      return setup(data["setup"]).map { .agentsConfigChanged($0) }
     case "next_step_changed":
       guard let feature = data["feature"] as? String,
         let next = next(data["next"], feature: feature)
@@ -171,12 +163,34 @@ public struct WatchEvent: Sendable, Equatable {
     }
   }
 
-  /// A `<Feature>` object's `state` and `next` for `feature`.
-  private static func watchFeature(_ object: [String: Any], feature: String) -> WatchFeature? {
-    guard let state = state(object["state"], feature: feature),
-      let next = next(object["next"], feature: feature)
+  /// A `<Feature>` object.
+  private static func feature(_ value: Any) -> ProjectFeature? {
+    guard let object = value as? [String: Any],
+      let id = object["feature"] as? String,
+      let state = state(object["state"], feature: id),
+      let next = next(object["next"], feature: id),
+      let artifacts = artifacts(object["artifacts"])
     else { return nil }
-    return WatchFeature(state: state, next: next)
+    return ProjectFeature(id: id, state: state, next: next, artifacts: artifacts)
+  }
+
+  private static func artifacts(_ value: Any?) -> [ArtifactStatus]? {
+    guard let items = value as? [Any] else { return nil }
+    let artifacts = items.compactMap { item -> ArtifactStatus? in
+      guard let fields = item as? [String: Any],
+        let name = fields["name"] as? String, let status = fields["status"] as? String
+      else { return nil }
+      return ArtifactStatus(name: name, status: status)
+    }
+    return artifacts.count == items.count ? artifacts : nil
+  }
+
+  /// A `setup` object validated with `setup show`'s rules (spec 005).
+  private static func setup(_ value: Any?) -> SetupReport? {
+    guard let object = value as? [String: Any],
+      let data = try? JSONSerialization.data(withJSONObject: object)
+    else { return nil }
+    return SetupReport.validated(setupObject: data)
   }
 
   /// A `next` object validated with `workflow next`'s rules for `feature` (spec 004 research E1).

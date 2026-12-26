@@ -3,509 +3,410 @@ import Testing
 
 @testable import NEOCore
 
-/// spec 004 contracts/state-map.md (the priority map), data-model.md (*EngineInputs*, *NEOStatus*)
-/// and SC-001, plus spec 001's mapping and SC-004. `now` is always passed in; nothing sleeps.
+/// spec 006 contracts/state-map.md: one test per rule, *Naming*, moments, and an exhaustive comparison
+/// with a second implementation (SC-001). `now` is always passed in; nothing sleeps.
 struct StateEngineTests {
   /// A fixed instant; every other instant is relative to it.
   private static let now = ContinuousClock.now
 
   private func status(
-    _ observation: ObservationResult,
-    approvedAt: ContinuousClock.Instant? = nil,
-    agentRun: AgentRunStatus = .none,
-    now: ContinuousClock.Instant = StateEngineTests.now
+    _ observation: ObservationResult, chosen: String? = nil, approval: RecordedApproval? = nil,
+    agentRun: AgentRunStatus = .none, now: ContinuousClock.Instant = StateEngineTests.now
   ) -> NEOStatus {
     StateEngine.status(
       for: EngineInputs(
-        observation: observation, approvedAt: approvedAt, agentRun: agentRun, now: now))
+        observation: observation, chosenFeature: chosen, approval: approval, agentRun: agentRun,
+        now: now))
   }
 
-  private func reported(
-    _ id: String, _ state: WorkflowState,
-    next: ReadResult<NextStepReport>? = nil,
-    environment: ReadResult<EnvironmentReport>? = nil
-  ) -> ObservationResult {
-    .queried(
-      featureID: id,
-      FeatureReads(
-        state: .report(WorkflowStateReport(featureID: id, outcome: .stateReported(state))),
-        next: next, environment: environment))
+  private func status(
+    _ features: [ProjectFeature], environment: EnvironmentReport = Sample.healthy,
+    chosen: String? = nil, approval: RecordedApproval? = nil, agentRun: AgentRunStatus = .none
+  ) -> NEOStatus {
+    status(
+      .project(Sample.project(features, environment: environment)), chosen: chosen,
+      approval: approval, agentRun: agentRun)
   }
 
-  private func next(_ id: String, _ outcome: NextStepReport.Outcome) -> ReadResult<NextStepReport> {
-    .report(NextStepReport(featureID: id, outcome: outcome))
+  private func approval(_ feature: String, secondsAgo: Int) -> RecordedApproval {
+    RecordedApproval(feature: feature, at: Self.now - .seconds(secondsAgo))
   }
 
-  private static let gitFails = EnvironmentReport(
-    ready: false,
-    checks: [
-      .init(id: "git-tool", name: "Git", failed: true),
-      .init(id: "claude-integration", name: "Claude Spec Kit Integration", failed: false),
-    ])
-  private static let codexOnly = EnvironmentReport(
-    ready: false,
-    checks: [
-      .init(id: "git-tool", name: "Git", failed: false),
-      .init(id: "claude-integration", name: "Claude Spec Kit Integration", failed: false),
-      .init(id: "codex-integration", name: "Codex Spec Kit Integration", failed: true),
-    ])
+  private static let failedRun = AgentRunStatus.ended(outcome: .failed, at: now)
 
-  // MARK: Spec 001 behavior that still holds
+  // MARK: Rule 1
 
-  @Test("implemented → waiting for review")
-  func implemented() {
-    #expect(
-      status(reported("f", .implemented))
-        == NEOStatus(state: .awaitingReview, featureID: "f", workflowState: "implemented"))
-  }
-
-  @Test(
-    "every other state with nothing else read → idle, with the state verbatim",
-    arguments: [
-      WorkflowState.draft, .specified, .planned, .tasked, .approved, .abandoned,
-    ])
-  func idle(state: WorkflowState) {
-    #expect(
-      status(reported("f", state))
-        == NEOStatus(state: .idle, featureID: "f", workflowState: state.token))
-  }
-
-  @Test("every unknown reason is reached from its observation step")
-  func unknownReasons() {
-    let cases: [(ObservationResult, UnknownReason, String?)] = [
-      (.nothingChosen, .nothingChosen, nil),
-      (.projectFolderMissing, .projectFolderMissing, nil),
-      (.aiDevNotFound, .aiDevNotFound, nil),
-      (.versionTooOld(found: "v0.3.0"), .aiDevTooOld(found: "v0.3.0"), nil),
-      (.versionUnreadable, .aiDevVersionUnreadable, nil),
-      (
-        .manualAIDevUnusable(path: "/Users/me/my tools/ai-dev\n"),
-        .manualAIDevUnusable(path: "/Users/me/my tools/ai-dev\n"), nil
-      ),
-      (
-        .queried(
-          featureID: "f",
-          FeatureReads(
-            state: .report(WorkflowStateReport(featureID: "f", outcome: .featureUnknown)))),
-        .featureUnknown(id: "f"), "f"
-      ),
-      (
-        .queried(
-          featureID: "f",
-          FeatureReads(
-            state: .report(WorkflowStateReport(featureID: "f", outcome: .stateInvalid)))),
-        .stateInvalid(id: "f"), "f"
-      ),
-      (
-        .queried(featureID: "f", FeatureReads(state: .failed(exitCode: 2))),
-        .aiDevFailed(exitCode: 2), "f"
-      ),
-      (
-        .queried(featureID: "f", FeatureReads(state: .launchFailed)), .aiDevFailed(exitCode: -1),
-        "f"
-      ),
-      (.queried(featureID: "f", FeatureReads(state: .unreadableOutput)), .unreadableOutput, "f"),
-      (.queried(featureID: "f", FeatureReads(state: .timedOut)), .timedOut, "f"),
+  @Test("an observation that is not a project gives its reason, above everything else")
+  func notAProject() {
+    let cases: [(ObservationResult, UnknownReason)] = [
+      (.nothingChosen, .nothingChosen),
+      (.projectFolderMissing, .projectFolderMissing),
+      (.aiDevNotFound, .aiDevNotFound),
+      (.versionTooOld(found: "v0.3.0"), .aiDevTooOld(found: "v0.3.0")),
+      (.versionUnreadable, .aiDevVersionUnreadable),
+      (.manualAIDevUnusable(path: "/my tools/a\n"), .manualAIDevUnusable(path: "/my tools/a\n")),
+      (.projectUnreadable(detail: "why\n"), .projectUnreadable(detail: "why\n")),
+      (.projectUnreadable(detail: nil), .projectUnreadable(detail: nil)),
+      (.projectFailed(.exit2), .aiDevFailed(exitCode: 2)),
+      (.projectFailed(.launchFailed), .aiDevFailed(exitCode: -1)),
+      (.projectFailed(.unreadable), .unreadableOutput),
+      (.projectFailed(.timedOut), .timedOut),
     ]
-    for (observation, reason, featureID) in cases {
+    for (observation, reason) in cases {
+      #expect(status(observation) == NEOStatus(state: .unknown, reason: reason))
       #expect(
-        status(observation) == NEOStatus(state: .unknown, featureID: featureID, reason: reason),
-        "\(observation)")
+        status(observation, chosen: "f", agentRun: Self.failedRun)
+          == NEOStatus(state: .unknown, reason: reason))
     }
   }
 
-  // MARK: §1 Desconocida, first and above all eight
+  // MARK: Rule 2
 
   @Test(
-    "a failed next step → nextStepUnreadable, whatever the failure",
-    arguments: [ReadFailure.exit2, .unreadable, .timedOut, .launchFailed])
-  func nextFailed(failure: ReadFailure) {
-    #expect(
-      status(reported("f", .planned, next: .failed(failure), environment: .report(Self.gitFails)))
-        == NEOStatus(state: .unknown, featureID: "f", reason: .nextStepUnreadable))
-  }
-
-  @Test(
-    "a failed environment → environmentUnreadable, whatever the failure",
-    arguments: [ReadFailure.exit2, .unreadable, .timedOut, .launchFailed])
-  func environmentFailed(failure: ReadFailure) {
-    #expect(
-      status(
-        reported(
-          "f", .planned, next: next("f", .stepRecommended(state: .planned, activity: "tasks")),
-          environment: .failed(failure)))
-        == NEOStatus(state: .unknown, featureID: "f", reason: .environmentUnreadable))
-  }
-
-  @Test("both failed → the next step's reason")
-  func bothFailed() {
-    #expect(
-      status(reported("f", .draft, next: .failed(.timedOut), environment: .failed(.exit2))).reason
-        == .nextStepUnreadable)
-  }
-
-  @Test("Desconocida wins over every state of the map, Preocupada included")
-  func unknownWinsOverAll() {
-    let failedAgent = AgentRunStatus.ended(outcome: .failed, at: Self.now)
-    let unreadable = status(
-      reported("f", .implemented, next: .failed(.unreadable)), approvedAt: Self.now,
-      agentRun: failedAgent)
-    #expect(unreadable.state == .unknown)
-    #expect(unreadable.reason == .nextStepUnreadable)
-    let stateFailed = status(
-      .queried(featureID: "f", FeatureReads(state: .timedOut)), approvedAt: Self.now,
-      agentRun: failedAgent)
-    #expect(stateFailed.state == .unknown)
-    #expect(stateFailed.reason == .timedOut)
-  }
-
-  // MARK: §2 The map, row by row
-
-  @Test(
-    "Sugerente in draft, specified, planned and tasked, with the activity verbatim",
-    arguments: [
-      (WorkflowState.draft, "specify"), (.specified, "plan"), (.planned, "tasks"),
-      (.tasked, "implement \u{1F680}"),
-    ])
-  func suggesting(state: WorkflowState, activity: String) {
-    #expect(
-      status(
-        reported("f", state, next: next("f", .stepRecommended(state: state, activity: activity))))
-        == NEOStatus(
-          state: .suggesting, featureID: "f", workflowState: state.token,
-          detail: .suggesting(activity: activity)))
-  }
-
-  @Test("implemented with step_recommended review stays waiting for review")
-  func implementedNotSuggesting() {
-    #expect(
-      status(
-        reported(
-          "f", .implemented,
-          next: next("f", .stepRecommended(state: .implemented, activity: "review"))))
-        == NEOStatus(state: .awaitingReview, featureID: "f", workflowState: "implemented"))
-  }
-
-  @Test(
-    "reads that disagree, or a next step that is not step_recommended, never suggest (research E6)",
-    arguments: [
-      NextStepReport.Outcome.stepRecommended(state: .specified, activity: "plan"),
-      .workflowTerminal(state: .approved),
-      .artifactsInconsistent(state: .planned, missing: ["plan.md"]),
-      .featureUnknown,
-      .stateInvalid,
-    ])
-  func noSuggestion(outcome: NextStepReport.Outcome) {
-    #expect(
-      status(reported("f", .planned, next: next("f", outcome)))
-        == NEOStatus(state: .idle, featureID: "f", workflowState: "planned"))
-  }
-
-  @Test("Indispuesta names the first counting check; codex-integration alone never counts")
-  func unwell() {
-    #expect(
-      status(reported("f", .approved, environment: .report(Self.gitFails)))
-        == NEOStatus(
-          state: .unwell, featureID: "f", workflowState: "approved",
-          detail: .unwell(checkName: "Git"))
-    )
-    #expect(
-      status(reported("f", .approved, environment: .report(Self.codexOnly)))
-        == NEOStatus(state: .idle, featureID: "f", workflowState: "approved"))
-  }
-
-  @Test("Celebración lasts 10 s from the approval; changesAt is its end")
-  func celebrating() {
-    let approvedAt = Self.now - .seconds(3)
-    #expect(
-      status(reported("f", .approved), approvedAt: approvedAt)
-        == NEOStatus(
-          state: .celebrating, featureID: "f", workflowState: "approved",
-          changesAt: approvedAt + .seconds(10)))
-    let justBefore = status(
-      reported("f", .approved), approvedAt: Self.now - .seconds(10) + .milliseconds(1))
-    #expect(justBefore.state == .celebrating)
-    let ended = status(reported("f", .approved), approvedAt: Self.now - .seconds(10))
-    #expect(ended == NEOStatus(state: .idle, featureID: "f", workflowState: "approved"))
-  }
-
-  // MARK: FR-008: agent states (engine only, spec 004 US5)
-
-  @Test("a running agent is Trabajando: below Sugerente, above Indispuesta")
-  func working() {
-    #expect(
-      status(reported("f", .draft), agentRun: .running)
-        == NEOStatus(state: .working, featureID: "f", workflowState: "draft"))
-    let suggesting = status(
-      reported(
-        "f", .planned, next: next("f", .stepRecommended(state: .planned, activity: "tasks"))),
-      agentRun: .running)
-    #expect(suggesting.state == .suggesting)
-    let unwell = status(
-      reported("f", .approved, environment: .report(Self.gitFails)), agentRun: .running)
-    #expect(unwell.state == .working)
-    #expect(unwell.detail == nil)
-  }
-
-  @Test(
-    "agent_failed and execution_failed are Preocupada, above every other state of the map",
+    "a failed agent run is Preocupada about the chosen feature, above a review",
     arguments: [AgentRunOutcome.failed, .executionFailed])
   func worried(outcome: AgentRunOutcome) {
     // Long after the end: Preocupada is not a moment.
     let run = AgentRunStatus.ended(outcome: outcome, at: Self.now - .seconds(3600))
     #expect(
-      status(reported("f", .draft), agentRun: run)
+      status(
+        [Sample.feature("a", .implemented), Sample.feature("f", .draft)], chosen: "f", agentRun: run
+      )
         == NEOStatus(state: .worried, featureID: "f", workflowState: "draft"))
-    let everything = status(
-      reported(
-        "f", .implemented,
-        next: next("f", .stepRecommended(state: .implemented, activity: "review")),
-        environment: .report(Self.gitFails)),
-      approvedAt: Self.now, agentRun: run)
-    #expect(everything.state == .worried)
   }
 
-  @Test("agent_succeeded is Satisfecha for 10 s, with changesAt, and never Celebración")
-  func satisfied() {
-    let end = Self.now + .seconds(7)
-    let run = AgentRunStatus.ended(outcome: .succeeded, at: Self.now - .seconds(3))
+  // MARK: Rule 3 and Naming
+
+  @Test("one implemented feature waits for review, whatever feature is chosen")
+  func awaitingReview() {
+    let features = [Sample.feature("a", .implemented), Sample.feature("f", .planned)]
+    let expected = NEOStatus(state: .awaitingReview, featureID: "a", workflowState: "implemented")
+    for chosen in [nil, "a", "f", "missing"] {
+      #expect(status(features, environment: Sample.gitFails, chosen: chosen) == expected)
+    }
+  }
+
+  @Test("several name the chosen one if it waits, otherwise the first in ai-dev's order")
+  func severalAwaitingReview() {
+    let features = [
+      Sample.feature("a", .draft), Sample.feature("b", .implemented),
+      Sample.feature("c", .implemented), Sample.feature("d", .implemented),
+    ]
+    for (chosen, named) in [(nil, "b"), ("a", "b"), ("b", "b"), ("d", "d")] as [(String?, String)] {
+      #expect(
+        status(features, chosen: chosen)
+          == NEOStatus(
+            state: .awaitingReview, featureID: named, workflowState: "implemented", others: 2))
+    }
+  }
+
+  // MARK: Rule 4
+
+  @Test("an unreadable feature is Desconocida, below a review and above a suggestion")
+  func unreadable() {
+    let features = [
+      Sample.feature("a", .planned), Sample.feature("b", .stateInvalid),
+      Sample.feature("c", .featureUnknown),
+    ]
     #expect(
-      status(reported("f", .approved), agentRun: run)
-        == NEOStatus(state: .satisfied, featureID: "f", workflowState: "approved", changesAt: end))
-    let justBefore = status(
-      reported("f", .approved),
-      agentRun: .ended(outcome: .succeeded, at: Self.now - .seconds(10) + .milliseconds(1)))
-    #expect(justBefore.state == .satisfied)
-    let ended = status(
-      reported("f", .approved), agentRun: .ended(outcome: .succeeded, at: Self.now - .seconds(10)))
-    #expect(ended == NEOStatus(state: .idle, featureID: "f", workflowState: "approved"))
-    // Finishing is not approving (CLAUDE.md §3 rule 4): no approval, no Celebración, ever.
-    for offset in [0, 3, 9, 10, 60] {
-      let later = status(
-        reported("f", .approved),
-        agentRun: .ended(outcome: .succeeded, at: Self.now - .seconds(offset)))
-      #expect(later.state != .celebrating)
-    }
-  }
-
-  // MARK: SC-001: every pairwise conflict is resolved by priority
-
-  /// One trigger of the map, applied to a scenario; nil when it cannot hold together with the others.
-  private enum Trigger: CaseIterable, CustomStringConvertible {
-    case worried, awaitingReview, suggesting, working, unwell, satisfied, celebrating
-
-    var state: NEOState {
-      switch self {
-      case .worried: .worried
-      case .awaitingReview: .awaitingReview
-      case .suggesting: .suggesting
-      case .working: .working
-      case .unwell: .unwell
-      case .satisfied: .satisfied
-      case .celebrating: .celebrating
-      }
-    }
-
-    var description: String { "\(state)" }
-  }
-
-  private struct Scenario {
-    var workflowState: WorkflowState?
-    var next: ReadResult<NextStepReport>?
-    var environment: ReadResult<EnvironmentReport>?
-    var agentRun: AgentRunStatus?
-    var approvedAt: ContinuousClock.Instant?
-
-    static let momentStart = StateEngineTests.now - .seconds(4)
-
-    mutating func apply(_ trigger: Trigger) -> Bool {
-      switch trigger {
-      case .worried:
-        guard agentRun == nil else { return false }
-        agentRun = .ended(outcome: .executionFailed, at: Self.momentStart)
-      case .awaitingReview:
-        guard workflowState == nil else { return false }
-        workflowState = .implemented
-      case .suggesting:
-        guard workflowState == nil else { return false }
-        workflowState = .tasked
-        next = .report(
-          NextStepReport(
-            featureID: "f", outcome: .stepRecommended(state: .tasked, activity: "implement")))
-      case .working:
-        guard agentRun == nil else { return false }
-        agentRun = .running
-      case .unwell:
-        environment = .report(StateEngineTests.gitFails)
-      case .satisfied:
-        guard agentRun == nil else { return false }
-        agentRun = .ended(outcome: .succeeded, at: Self.momentStart)
-      case .celebrating:
-        approvedAt = Self.momentStart
-      }
-      return true
-    }
-  }
-
-  @Test("every pair of triggers that can hold together resolves to the higher priority")
-  func pairwise() {
-    let order = NEOState.allCases
-    var checked = 0
-    for first in Trigger.allCases {
-      for second in Trigger.allCases where first != second {
-        var scenario = Scenario()
-        guard scenario.apply(first), scenario.apply(second) else { continue }
-        let state = scenario.workflowState ?? .approved
-        let result = status(
-          reported("f", state, next: scenario.next, environment: scenario.environment),
-          approvedAt: scenario.approvedAt, agentRun: scenario.agentRun ?? .none)
-        let winner = [first, second].min {
-          order.firstIndex(of: $0.state)! < order.firstIndex(of: $1.state)!
-        }!
-        #expect(result.state == winner.state, "\(first) + \(second)")
-        #expect(result.featureID == "f")
-        #expect(result.workflowState == state.token)
-        let detail: StateDetail? =
-          switch winner {
-          case .suggesting: .suggesting(activity: "implement")
-          case .unwell: .unwell(checkName: "Git")
-          default: nil
-          }
-        #expect(result.detail == detail, "\(first) + \(second)")
-        let momentActive = [first, second].contains { $0 == .satisfied || $0 == .celebrating }
-        #expect(
-          result.changesAt == (momentActive ? Scenario.momentStart + .seconds(10) : nil),
-          "\(first) + \(second)")
-        checked += 1
-      }
-    }
-    // 7 triggers, ordered pairs, minus the incompatible ones (two agent runs; implemented and tasked).
-    #expect(checked == 34)
-  }
-
-  @Test("all compatible triggers at once: Preocupada, with the celebration still pending")
-  func everything() {
-    let start = Self.now - .seconds(2)
-    let result = status(
-      reported(
-        "f", .implemented,
-        next: next("f", .stepRecommended(state: .implemented, activity: "review")),
-        environment: .report(Self.gitFails)),
-      approvedAt: start, agentRun: .ended(outcome: .failed, at: start))
+      status(features, chosen: "a")
+        == NEOStatus(state: .unknown, featureID: "b", reason: .stateInvalid(id: "b"), others: 1))
     #expect(
-      result
+      status(features, chosen: "c")
+        == NEOStatus(state: .unknown, featureID: "c", reason: .featureUnknown(id: "c"), others: 1))
+    #expect(
+      status(features + [Sample.feature("d", .implemented)], chosen: "c").state == .awaitingReview)
+  }
+
+  @Test("a chosen feature missing from the project is named and counts as one more")
+  func chosenMissing() {
+    #expect(
+      status([Sample.feature("a", .planned)], chosen: "gone")
+        == NEOStatus(state: .unknown, featureID: "gone", reason: .featureUnknown(id: "gone")))
+    #expect(
+      status([Sample.feature("a", .stateInvalid)], chosen: "gone").others == 1)
+    #expect(status([], chosen: "gone").reason == .featureUnknown(id: "gone"))
+  }
+
+  // MARK: Rule 5
+
+  @Test(
+    "the chosen feature's next step is suggested, with the activity verbatim",
+    arguments: [WorkflowState.draft, .specified, .planned, .tasked])
+  func suggesting(state: WorkflowState) {
+    var feature = Sample.feature("f", state)
+    feature.next.outcome = .stepRecommended(state: state, activity: "do\nit \u{1F680}")
+    #expect(
+      status([Sample.feature("a", .draft), feature], environment: Sample.gitFails, chosen: "f")
         == NEOStatus(
-          state: .worried, featureID: "f", workflowState: "implemented",
-          changesAt: start + .seconds(10)))
+          state: .suggesting, featureID: "f", workflowState: state.token,
+          detail: .suggesting(activity: "do\nit \u{1F680}")))
   }
 
-  @Test("the earliest active moment sets changesAt")
+  @Test("a feature that is not chosen never suggests")
+  func onlyChosenSuggests() {
+    #expect(status([Sample.feature("a", .draft)]) == NEOStatus(state: .idle))
+    #expect(
+      status([Sample.feature("a", .draft), Sample.feature("f", .approved)], chosen: "f")
+        == NEOStatus(state: .idle, featureID: "f", workflowState: "approved"))
+  }
+
+  @Test(
+    "a next step for another state, or that is not step_recommended, never suggests",
+    arguments: [
+      NextStepReport.Outcome.stepRecommended(state: .specified, activity: "plan"),
+      .workflowTerminal(state: .approved),
+      .artifactsInconsistent(state: .planned, missing: ["plan.md"]), .featureUnknown, .stateInvalid,
+    ])
+  func noSuggestion(outcome: NextStepReport.Outcome) {
+    var feature = Sample.feature("f", .planned)
+    feature.next.outcome = outcome
+    #expect(
+      status([feature], chosen: "f")
+        == NEOStatus(state: .idle, featureID: "f", workflowState: "planned"))
+  }
+
+  // MARK: Rules 6 to 10
+
+  @Test("a running agent is Trabajando: below Sugerente, above Indispuesta")
+  func working() {
+    #expect(
+      status(
+        [Sample.feature("f", .approved)], environment: Sample.gitFails, chosen: "f",
+        agentRun: .running)
+        == NEOStatus(state: .working, featureID: "f", workflowState: "approved"))
+    #expect(
+      status([Sample.feature("f", .draft)], chosen: "f", agentRun: .running).state == .suggesting)
+  }
+
+  @Test("a check that counts is Indispuesta about the project; codex alone never counts")
+  func unwell() {
+    let features = [Sample.feature("f", .approved)]
+    for chosen in [nil, "f"] {
+      #expect(
+        status(features, environment: Sample.gitFails, chosen: chosen)
+          == NEOStatus(state: .unwell, detail: .unwell(checkName: "Git")))
+      #expect(status(features, environment: Sample.codexFails, chosen: chosen).state == .idle)
+    }
+    #expect(status([], environment: Sample.gitFails).state == .unwell)
+  }
+
+  @Test("agent_succeeded is Satisfecha for 10 s, and never Celebración")
+  func satisfied() {
+    let features = [Sample.feature("f", .approved)]
+    for seconds in [0, 3, 9, 10, 60] {
+      let end = Self.now + .seconds(10 - seconds)
+      let result = status(
+        features, chosen: "f",
+        agentRun: .ended(outcome: .succeeded, at: Self.now - .seconds(seconds)))
+      #expect(
+        result
+          == NEOStatus(
+            state: seconds < 10 ? .satisfied : .idle, featureID: "f", workflowState: "approved",
+            changesAt: seconds < 10 ? end : nil))
+    }
+  }
+
+  @Test("an approval of any feature is Celebración about it for 10 s")
+  func celebrating() {
+    let features = [Sample.feature("a", .approved), Sample.feature("f", .approved)]
+    #expect(
+      status(features, chosen: "f", approval: approval("a", secondsAgo: 3))
+        == NEOStatus(
+          state: .celebrating, featureID: "a", workflowState: "approved",
+          changesAt: Self.now + .seconds(7)))
+    #expect(
+      status(features, chosen: "f", approval: approval("a", secondsAgo: 10))
+        == NEOStatus(state: .idle, featureID: "f", workflowState: "approved"))
+  }
+
+  @Test("an approval whose feature left the project neither celebrates nor sets a moment")
+  func approvedFeatureGone() {
+    #expect(
+      status([Sample.feature("f", .approved)], approval: approval("gone", secondsAgo: 1))
+        == NEOStatus(state: .idle))
+  }
+
+  @Test("nothing to say: idle about the chosen feature, or about nothing")
+  func idle() {
+    for state in [WorkflowState.approved, .abandoned] {
+      #expect(
+        status([Sample.feature("f", state)], chosen: "f")
+          == NEOStatus(state: .idle, featureID: "f", workflowState: state.token))
+    }
+    #expect(status([]) == NEOStatus(state: .idle))
+  }
+
+  // MARK: Moments
+
+  @Test("changesAt is the earliest end of an active moment, even when a higher state hides it")
   func earliestMoment() {
-    let approvedAt = Self.now - .seconds(1)
-    let succeededAt = Self.now - .seconds(5)
-    let result = status(
-      reported("f", .approved), approvedAt: approvedAt,
-      agentRun: .ended(outcome: .succeeded, at: succeededAt))
-    #expect(result.state == .satisfied)
-    #expect(result.changesAt == succeededAt + .seconds(10))
+    let features = [Sample.feature("f", .implemented)]
+    let run = AgentRunStatus.ended(outcome: .succeeded, at: Self.now - .seconds(5))
+    let result = status(features, approval: approval("f", secondsAgo: 1), agentRun: run)
+    #expect(result.state == .awaitingReview)
+    #expect(result.changesAt == Self.now + .seconds(5))
+    #expect(
+      status(features, approval: approval("f", secondsAgo: 1)).changesAt == Self.now + .seconds(9))
+    #expect(status(features, approval: approval("f", secondsAgo: 30)).changesAt == nil)
   }
 
-  @Test("an ended moment does not set changesAt")
-  func endedMoment() {
-    let result = status(
-      reported("f", .approved, environment: .report(Self.gitFails)),
-      approvedAt: Self.now - .seconds(30))
-    #expect(result.state == .unwell)
-    #expect(result.changesAt == nil)
+  // MARK: SC-001: a second implementation
+
+  /// The table of contracts/state-map.md written as a list of candidates, each computed on its own;
+  /// the first that applies wins. It shares no code with `StateEngine`.
+  private func reference(
+    _ features: [ProjectFeature], failing: Bool, chosen: String?, approved: (String, Int)?,
+    run: AgentRunStatus
+  ) -> NEOStatus {
+    let mine = features.first { $0.id == chosen }
+    func token(_ feature: ProjectFeature?) -> String? {
+      if let feature, case .stateReported(let state) = feature.state { return state.rawValue }
+      return nil
+    }
+    func about(_ state: NEOState, _ feature: ProjectFeature?) -> NEOStatus {
+      NEOStatus(
+        state: state, featureID: feature?.id ?? (feature == nil ? chosen : nil),
+        workflowState: token(feature))
+    }
+    let approvedFeature = approved.flatMap { pair in features.first { $0.id == pair.0 } }
+    let celebrates = approvedFeature != nil && approved!.1 < 10
+    var succeededAgo: Int?
+    if case .ended(.succeeded, let at) = run {
+      succeededAgo = Int((Self.now - at).components.seconds)
+    }
+    let satisfied = succeededAgo.map { $0 < 10 } ?? false
+
+    var candidates: [NEOStatus?] = []
+    // 2
+    if case .ended(let outcome, _) = run, [.failed, .executionFailed].contains(outcome) {
+      candidates.append(about(.worried, mine))
+    }
+    // 3
+    let waiting = features.filter { token($0) == "implemented" }
+    candidates.append(
+      (waiting.first { $0.id == chosen } ?? waiting.first).map {
+        NEOStatus(
+          state: .awaitingReview, featureID: $0.id, workflowState: "implemented",
+          others: waiting.count - 1)
+      })
+    // 4
+    var broken = features.filter { token($0) == nil }.map { ($0.id, $0.state == .stateInvalid) }
+    if let chosen, mine == nil { broken.append((chosen, false)) }
+    candidates.append(
+      (broken.first { $0.0 == chosen } ?? broken.first).map { id, invalid in
+        NEOStatus(
+          state: .unknown, featureID: id,
+          reason: invalid ? .stateInvalid(id: id) : .featureUnknown(id: id),
+          others: broken.count - 1)
+      })
+    // 5
+    if let mine, let state = token(mine),
+      ["draft", "specified", "planned", "tasked"].contains(state)
+    {
+      var suggestion = about(.suggesting, mine)
+      suggestion.detail = .suggesting(activity: "do \(state)")
+      candidates.append(suggestion)
+    }
+    // 6 to 10
+    if run == .running { candidates.append(about(.working, mine)) }
+    if failing { candidates.append(NEOStatus(state: .unwell, detail: .unwell(checkName: "Git"))) }
+    if satisfied { candidates.append(about(.satisfied, mine)) }
+    if celebrates { candidates.append(about(.celebrating, approvedFeature)) }
+    candidates.append(about(.idle, mine))
+
+    var result = candidates.compactMap { $0 }[0]
+    let ends = [satisfied ? 10 - succeededAgo! : nil, celebrates ? 10 - approved!.1 : nil]
+    result.changesAt = ends.compactMap { $0 }.min().map { Self.now + .seconds($0) }
+    return result
   }
 
-  @Test("the same inputs give the same output")
-  func deterministic() {
-    let observation = reported(
-      "f", .planned, next: next("f", .stepRecommended(state: .planned, activity: "tasks")),
-      environment: .report(Self.gitFails))
-    let inputs = EngineInputs(
-      observation: observation, approvedAt: Self.now, agentRun: .running, now: Self.now)
-    #expect(StateEngine.status(for: inputs) == StateEngine.status(for: inputs))
+  @Test("every combination of up to three features agrees with a second implementation (SC-001)")
+  func exhaustive() {
+    let states: [FeatureState] =
+      WorkflowState.allCases.map { .stateReported($0) } + [.featureUnknown, .stateInvalid]
+    let ids = ["a", "b", "c"]
+    var projects: [[ProjectFeature]] = [[]]
+    var latest: [[ProjectFeature]] = [[]]
+    for id in ids {
+      latest = latest.flatMap { project in states.map { project + [Sample.feature(id, $0)] } }
+      projects += latest
+    }
+    #expect(projects.count == 1 + 9 + 81 + 729)
+    let runs: [AgentRunStatus] = [
+      .none, .running, .ended(outcome: .failed, at: Self.now),
+      .ended(outcome: .executionFailed, at: Self.now),
+      .ended(outcome: .succeeded, at: Self.now - .seconds(4)),
+      .ended(outcome: .succeeded, at: Self.now - .seconds(10)),
+    ]
+    let approvals: [(String, Int)?] = [nil, ("a", 2), ("c", 6), ("a", 10), ("gone", 2)]
+    var checked = 0
+    var seen: Set<String> = []
+    for features in projects {
+      for failing in [false, true] {
+        let observation = ObservationResult.project(
+          Sample.project(features, environment: failing ? Sample.gitFails : Sample.healthy))
+        for chosen in [nil, "a", "b", "gone"] {
+          for approved in approvals {
+            for run in runs {
+              let actual = status(
+                observation, chosen: chosen,
+                approval: approved.map { approval($0.0, secondsAgo: $0.1) }, agentRun: run)
+              let expected = reference(
+                features, failing: failing, chosen: chosen, approved: approved, run: run)
+              checked += 1
+              seen.insert("\(actual.state)")
+              guard actual == expected else {
+                Issue.record(
+                  "\(features.map(\.state)) failing \(failing) chosen \(chosen ?? "-") approved \(String(describing: approved)) run \(run): \(actual), expected \(expected)"
+                )
+                return
+              }
+            }
+          }
+        }
+      }
+    }
+    #expect(checked == 820 * 2 * 4 * 5 * 6)
+    #expect(seen.count == NEOState.allCases.count)
   }
 
   // MARK: End to end from the fixture files
 
-  @Test(
-    "SC-004: the nine real cases end to end from the fixture files",
-    arguments: Fixtures.sc004CaseNames)
-  func endToEnd(name: String) throws {
-    let fixture = try Fixtures.workflowState(name)
-    let result = QueryResult.interpret(
-      exitCode: fixture.exitCode, standardOutput: fixture.standardOutput, requestedID: name)
-    let actual = status(.queried(featureID: name, FeatureReads(state: result)))
-    let expected: NEOStatus =
-      switch name {
-      case "implemented":
-        NEOStatus(state: .awaitingReview, featureID: name, workflowState: "implemented")
-      case "feature-unknown":
-        NEOStatus(state: .unknown, featureID: name, reason: .featureUnknown(id: name))
-      case "state-invalid":
-        NEOStatus(state: .unknown, featureID: name, reason: .stateInvalid(id: name))
-      default:
-        NEOStatus(state: .idle, featureID: name, workflowState: name)
-      }
-    #expect(actual == expected)
+  @Test("the real project: a review, and its unreadable feature once nothing waits")
+  func realProject() throws {
+    let fixture = try Fixtures.realWatchV070("project-snapshot")
+    let observation = ObservationResult.interpretOnce(
+      exitCode: fixture.exitCode, standardOutput: fixture.standardOutput)
+    #expect(
+      status(observation, chosen: "planned")
+        == NEOStatus(state: .awaitingReview, featureID: "implemented", workflowState: "implemented")
+    )
+    guard case .project(let project) = observation else { return }
+    let rest = project.features.filter { $0.id != "implemented" }
+    #expect(status(rest, chosen: "planned").reason == .stateInvalid(id: "state-invalid"))
+    #expect(
+      status(rest.filter { !$0.isUnreadable }, chosen: "planned").detail
+        == .suggesting(activity: "tasks"))
   }
 
-  @Test(
-    "the real state, next step and doctor reports together (v0.7.0)",
-    arguments: Fixtures.stateCaseNames)
-  func endToEndWithReads(name: String) throws {
-    let stateFixture = try Fixtures.load(
-      Fixtures.realV070.appending(path: "workflow-state/\(name)"))
-    let nextFixture = try Fixtures.workflowNext(name)
-    let state = QueryResult.interpret(
-      exitCode: stateFixture.exitCode, standardOutput: stateFixture.standardOutput,
-      requestedID: name)
-    let nextRead = NextStepReport.interpret(
-      exitCode: nextFixture.exitCode, standardOutput: nextFixture.standardOutput, requestedID: name)
-    func reads(_ doctor: String) throws -> ObservationResult {
-      let fixture = try Fixtures.doctor(doctor)
-      let environment = EnvironmentReport.interpret(
-        exitCode: fixture.exitCode, standardOutput: fixture.standardOutput)
-      return .queried(
-        featureID: name, FeatureReads(state: state, next: nextRead, environment: environment))
-    }
-    let healthy = status(try reads("codex-integration-only"))
-    let broken = status(try reads("not-a-repository"))
-    let activity = [
-      "draft": "specify", "specified": "plan", "planned": "tasks", "tasked": "implement",
-    ]
-    if let activity = activity[name] {
-      let expected = NEOStatus(
-        state: .suggesting, featureID: name, workflowState: name,
-        detail: .suggesting(activity: activity))
-      #expect(healthy == expected)
-      // Sugerente outranks Indispuesta.
-      #expect(broken == expected)
-    } else if name == "implemented" {
-      #expect(healthy.state == .awaitingReview)
-      #expect(broken.state == .awaitingReview)
-    } else {
-      #expect(healthy == NEOStatus(state: .idle, featureID: name, workflowState: name))
-      #expect(
-        broken
-          == NEOStatus(
-            state: .unwell, featureID: name, workflowState: name,
-            detail: .unwell(checkName: "Current Git Repository")))
-    }
+  @Test("project-several: two features wait; the first in ai-dev's order is named")
+  func severalFixture() throws {
+    let fixture = try Fixtures.syntheticWatch("project-several")
+    let observation = ObservationResult.interpretOnce(
+      exitCode: fixture.exitCode, standardOutput: fixture.standardOutput)
+    #expect(status(observation).featureID == "007-implemented")
+    #expect(status(observation).others == 1)
+    #expect(status(observation, chosen: "008-implemented").featureID == "008-implemented")
   }
 
-  @Test("an observation target is chosen only with a non-empty path and feature id")
+  @Test("a project or a feature is chosen only when its value is not empty, and is kept as stored")
   func target() {
-    #expect(ObservationTarget(projectPath: nil, featureID: "f").chosen == nil)
-    #expect(ObservationTarget(projectPath: "", featureID: "f").chosen == nil)
-    #expect(ObservationTarget(projectPath: "/p", featureID: nil).chosen == nil)
-    #expect(ObservationTarget(projectPath: "/p", featureID: "").chosen == nil)
-    let chosen = ObservationTarget(projectPath: "/p q", featureID: " f\n").chosen
-    #expect(chosen?.projectPath == "/p q")
-    // Passed to ai-dev unchanged.
-    #expect(chosen?.featureID == " f\n")
+    #expect(ObservationTarget(projectPath: nil, featureID: "f").chosenProject == nil)
+    #expect(ObservationTarget(projectPath: "", featureID: "f").chosenProject == nil)
+    #expect(ObservationTarget(projectPath: "/p", featureID: "").chosenFeature == nil)
+    let target = ObservationTarget(projectPath: "/p q", featureID: " f\n")
+    #expect(target.chosenProject == "/p q")
+    #expect(target.chosenFeature == " f\n")
   }
 }

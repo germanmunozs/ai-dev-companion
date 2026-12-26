@@ -38,6 +38,7 @@ values each case needs were changed.
 | `workflow-guide/outcome-exit-mismatch/` | the same `step_recommended` report with exit 1 | common rule 2 | unreadable |
 | `workflow-guide/missing-statement/` | the same without `statement`, exit 0 | guide: `statement` always required | unreadable |
 | `workflow-guide/extra-member/` | the same plus an unknown member `future`, exit 0 | unknown members are ignored | report |
+| `workflow-guide/hostile-text/` | the same for id `hostile-text`, with markup, control characters and line breaks in the activity, a label, a command and the statement, exit 0 (spec 006) | texts are kept verbatim | report |
 | `setup-show/unknown-schema-version/` | the real `not-configured` report with `ai-dev.setup/v2`, exit 0 | common rule 4 | unreadable |
 | `setup-show/wrong-command/` | the same with `"command":"apply"`, exit 0 | setup: `command` is `show` | unreadable |
 | `setup-show/source-on-invalid/` | the real `configuration-invalid` report plus `source`, exit 1 | setup table | unreadable |

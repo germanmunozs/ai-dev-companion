@@ -86,6 +86,60 @@ struct FakeAIDevReplayTests {
     }
   }
 
+  // MARK: ai-dev watch for the whole project (spec 006, research P1)
+
+  /// The variable that names the case of a whole-project form, from the case's own arguments.
+  private static func projectVariable(_ arguments: [String]) -> String? {
+    switch arguments {
+    case ["watch", "--format", "json"]: "FAKE_AIDEV_PROJECT_WATCH_CASE"
+    case ["watch", "--format", "json", "--once"]: "FAKE_AIDEV_PROJECT_ONCE_CASE"
+    default: nil
+    }
+  }
+
+  private static func projectCases(_ root: URL) throws -> [URL] {
+    try cases(root, "watch").filter { $0.lastPathComponent.hasPrefix("project-") }
+      .filter { $0.lastPathComponent != "project-gone" }
+  }
+
+  @Test("every whole-project watch case is replayed byte for byte")
+  func projectWatch() async throws {
+    let real = try Self.projectCases(TestSupport.realFixturesV070)
+    let synthetic = try Self.projectCases(TestSupport.synthetic)
+    #expect(real.count == 3)
+    #expect(synthetic.count == 8)
+    for directory in real + synthetic {
+      let name = directory.lastPathComponent
+      let arguments = try Self.arguments(directory)
+      let variable = try #require(Self.projectVariable(arguments), "\(name)")
+      let exit = try String(contentsOf: directory.appending(path: "exit"), encoding: .utf8)
+      let expected = ProcessResult.completed(
+        exitCode: try #require(Int32(exit.trimmingCharacters(in: .whitespacesAndNewlines))),
+        standardOutput: try Data(contentsOf: directory.appending(path: "stdout")),
+        standardError: try Data(contentsOf: directory.appending(path: "stderr")))
+      #expect(await run(arguments, variable, directory) == expected, "\(name)")
+    }
+  }
+
+  @Test("a whole-project watch with any other argument gets the usage line, exit 2")
+  func projectWatchOtherArguments() async throws {
+    let directory = TestSupport.realFixturesV070.appending(path: "watch/project-snapshot")
+    for other in [
+      ["watch", "--format", "json", ""], ["watch", "--format", "json", "--once", "extra"],
+      ["watch", "--format", "text"], ["watch", "--once", "--format", "json"],
+    ] {
+      for variable in ["FAKE_AIDEV_PROJECT_WATCH_CASE", "FAKE_AIDEV_PROJECT_ONCE_CASE"] {
+        guard case .completed(2, let output, let error) = await run(other, variable, directory)
+        else {
+          Issue.record("\(other) was not refused")
+          continue
+        }
+        #expect(output.isEmpty)
+        #expect(String(decoding: error, as: UTF8.self).hasPrefix("Usage: ai-dev (fake)"))
+      }
+    }
+  }
+
   // MARK: the captured argument lists
 
   @Test("ids, roles and targets come after --, and nothing else does")

@@ -18,7 +18,7 @@ if [ -n "${FAKE_AIDEV_DELAY:-}" ]; then
 fi
 
 usage() {
-	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | workflow next --format json -- <feature-id> | doctor --format json | watch --help | watch --format json --feature <feature-id> | the exact arguments of a spec 005 case" >&2
+	echo "Usage: ai-dev (fake) version --format json | workflow state --format json -- <feature-id> | workflow next --format json -- <feature-id> | doctor --format json | watch --help | watch --format json [--once] | watch --format json --feature <feature-id> | the exact arguments of a spec 005 case" >&2
 	exit 2
 }
 
@@ -80,7 +80,10 @@ replay_exact() {
 }
 
 case "${1:-} ${2:-}" in
-"workflow guide") replay_exact "${FAKE_AIDEV_GUIDE_CASE:?FAKE_AIDEV_GUIDE_CASE is not set}" "$@" ;;
+"workflow guide")
+	sleep "${FAKE_AIDEV_GUIDE_DELAY:-0}"
+	replay_exact "${FAKE_AIDEV_GUIDE_CASE:?FAKE_AIDEV_GUIDE_CASE is not set}" "$@"
+	;;
 "setup show") replay_exact "${FAKE_AIDEV_SETUP_CASE:?FAKE_AIDEV_SETUP_CASE is not set}" "$@" ;;
 "agents --format") replay_exact "${FAKE_AIDEV_AGENTS_CASE:?FAKE_AIDEV_AGENTS_CASE is not set}" "$@" ;;
 "agent select") replay_exact "${FAKE_AIDEV_SELECT_CASE:?FAKE_AIDEV_SELECT_CASE is not set}" "$@" ;;
@@ -130,7 +133,17 @@ exit 0' TERM
 	exit "$(cat "$1/exit")"
 }
 
-# Only the live form NEO uses (spec 002 FR-001): the feature id as its own element after --feature.
+# Spec 006: the whole project, live and read once. Exactly these arguments.
+if [ $# -eq 3 ] && [ "$1" = "watch" ] && [ "$2" = "--format" ] && [ "$3" = "json" ]; then
+	watch_replay "${FAKE_AIDEV_PROJECT_WATCH_CASE:?FAKE_AIDEV_PROJECT_WATCH_CASE is not set}"
+fi
+if [ $# -eq 4 ] && [ "$1" = "watch" ] && [ "$2" = "--format" ] && [ "$3" = "json" ] &&
+	[ "$4" = "--once" ]; then
+	sleep "${FAKE_AIDEV_ONCE_DELAY:-0}"
+	replay "${FAKE_AIDEV_PROJECT_ONCE_CASE:?FAKE_AIDEV_PROJECT_ONCE_CASE is not set}"
+fi
+
+# The live form of spec 002 (FR-001): the feature id as its own element after --feature.
 if [ $# -eq 5 ] && [ "$1" = "watch" ] && [ "$2" = "--format" ] && [ "$3" = "json" ] &&
 	[ "$4" = "--feature" ]; then
 	watch_cases="${FAKE_AIDEV_WATCH_CASES:?FAKE_AIDEV_WATCH_CASES is not set}"

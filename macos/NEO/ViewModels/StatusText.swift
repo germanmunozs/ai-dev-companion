@@ -19,7 +19,7 @@ struct StatusText {
     let id = PlainText.singleLine(status.featureID ?? "")
     switch status.state {
     case .awaitingReview:
-      return format("status.awaitingReview", id)
+      return andMore(format("status.awaitingReview", id), status.others)
     case .suggesting:
       let activity: String
       if case .suggesting(let value) = status.detail { activity = value } else { activity = "" }
@@ -37,11 +37,13 @@ struct StatusText {
     case .unwell:
       let name: String
       if case .unwell(let value) = status.detail { name = value } else { name = "" }
-      return format("status.unwell", id, PlainText.singleLine(name))
+      // The environment is the project's: no feature is named (spec 006).
+      return format("status.unwell", PlainText.singleLine(name))
     case .idle:
+      if status.featureID == nil { return localized("status.idleProject") }
       return format("status.idle", id, PlainText.singleLine(status.workflowState ?? ""))
     case .unknown:
-      return reason(status.reason ?? .nothingChosen)
+      return andMore(reason(status.reason ?? .nothingChosen), status.others)
     }
   }
 
@@ -50,7 +52,7 @@ struct StatusText {
     PlainText.truncated(full(status), to: Self.menuLimit)
   }
 
-  private func reason(_ reason: UnknownReason) -> String {
+  func reason(_ reason: UnknownReason) -> String {
     switch reason {
     case .nothingChosen: localized("reason.nothingChosen")
     case .projectFolderMissing: localized("reason.projectFolderMissing")
@@ -64,9 +66,19 @@ struct StatusText {
     case .aiDevFailed(let exitCode): format("reason.aiDevFailed", String(exitCode))
     case .unreadableOutput: localized("reason.unreadableOutput")
     case .timedOut: localized("reason.timedOut")
-    case .nextStepUnreadable: localized("reason.nextStepUnreadable")
-    case .environmentUnreadable: localized("reason.environmentUnreadable")
+    case .projectUnreadable(let detail): projectUnreadable(detail)
     }
+  }
+
+  private func projectUnreadable(_ detail: String?) -> String {
+    let detail = PlainText.singleLine(detail ?? "").trimmingCharacters(in: .whitespaces)
+    return detail.isEmpty
+      ? localized("reason.projectUnreadable") : format("reason.projectUnreadableDetail", detail)
+  }
+
+  /// `text`, plus how many more features share the state (spec 006 FR-005).
+  private func andMore(_ text: String, _ others: Int) -> String {
+    others > 0 ? format("status.andMore", text, String(others)) : text
   }
 
   /// The least of ai-dev's text kept in the menu's mode line.
@@ -123,7 +135,10 @@ struct StatusText {
   }
 
   /// Every argument is a `String` inserted with `%@`, so no value is ever read as a format.
-  private func format(_ key: String, _ arguments: String...) -> String {
+  func changeShortcut(_ shortcut: String) -> String { format("menu.changeShortcut", shortcut) }
+  func shortcutRefused(_ shortcut: String) -> String { format("dialog.shortcut.refused", shortcut) }
+
+  func format(_ key: String, _ arguments: String...) -> String {
     String(format: localized(key), arguments: arguments.map { $0 as NSString })
   }
 }

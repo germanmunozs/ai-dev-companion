@@ -33,17 +33,20 @@ struct StatusMenuTests {
     ).0
     #expect(
       titles(english) == [
-        "004-login is draft — nothing to do", "Refresh Now", "Choose Project…", "/Users/me/app",
-        "Feature…", "ai-dev: not found", "Live updates: off", "Set ai-dev Path…", "Quit NEO",
+        "004-login is draft — nothing to do", "Open Panel", "Refresh Now", "Choose Project…",
+        "/Users/me/app",
+        "Feature…", "ai-dev: not found", "Live updates: off", "Set Panel Shortcut…",
+        "Set ai-dev Path…", "Quit NEO",
       ])
     let spanish = render(
       MenuFixture(status: status, projectPath: "/Users/me/app", bundle: TestBundles.spanish)
     ).0
     #expect(
       titles(spanish) == [
-        "004-login está en draft: nada que hacer", "Actualizar ahora", "Elegir proyecto…",
+        "004-login está en draft: nada que hacer", "Abrir panel", "Actualizar ahora",
+        "Elegir proyecto…",
         "/Users/me/app", "Feature…", "ai-dev: no encontrado", "Actualización en vivo: desactivada",
-        "Fijar ruta de ai-dev…", "Salir de NEO",
+        "Fijar atajo del panel…", "Fijar ruta de ai-dev…", "Salir de NEO",
       ])
   }
 
@@ -61,7 +64,8 @@ struct StatusMenuTests {
     }
     #expect(
       performed() == [
-        .refresh, .chooseProject, .chooseFeature, .setAIDevPath, .useAutomaticSearch, .quit,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .setShortcut, .setAIDevPath,
+        .useAutomaticSearch, .quit,
       ])
   }
 

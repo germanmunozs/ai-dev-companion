@@ -30,12 +30,12 @@ struct MenuViewModelTests {
     #expect(first.intent == nil)
   }
 
-  @Test("the second item is Refresh Now / Actualizar ahora, enabled, with an action")
+  @Test("the third item is Refresh Now / Actualizar ahora, enabled, with an action")
   func refreshItem() {
     for (bundle, title) in [
       (TestBundles.english, "Refresh Now"), (TestBundles.spanish, "Actualizar ahora"),
     ] {
-      let entry = MenuFixture(bundle: bundle).entries[1]
+      let entry = MenuFixture(bundle: bundle).entries[2]
       #expect(entry == .item(MenuItem(title: title, intent: .refresh)))
       #expect(item(entry)?.isEnabled == true)
     }
@@ -56,7 +56,7 @@ struct MenuViewModelTests {
       (TestBundles.english, "No project chosen"), (TestBundles.spanish, "Ningún proyecto elegido"),
     ] {
       for path in [nil, ""] as [String?] {
-        #expect(MenuFixture(projectPath: path, bundle: bundle).titles[3] == line)
+        #expect(MenuFixture(projectPath: path, bundle: bundle).titles[4] == line)
       }
     }
   }
@@ -64,7 +64,7 @@ struct MenuViewModelTests {
   @Test("the project line is plain text, truncated, and disabled")
   func projectLine() {
     let path = "/Users/me/" + String(repeating: "p", count: 80) + "\n\u{202E}x"
-    let line = MenuFixture(projectPath: path).items[3]
+    let line = MenuFixture(projectPath: path).items[4]
     #expect(line.title.count == 60)
     #expect(line.title.hasSuffix("…"))
     #expect(!line.title.contains("\n") && !line.title.contains("\u{202E}"))
@@ -91,10 +91,11 @@ struct MenuViewModelTests {
       #expect(item(entries[index - 1])?.isEnabled == false)
       #expect(entries[index - 2] == .separator)
       #expect(item(entries[index - 3])?.intent == .chooseFeature)
-      // Then Set ai-dev Path…, a separator and Quit NEO.
-      #expect(item(entries[index + 1])?.intent == .setAIDevPath)
-      #expect(entries[index + 2] == .separator)
-      #expect(index + 3 == entries.count - 1)
+      // Then the panel's shortcut, Set ai-dev Path…, a separator and Quit NEO.
+      #expect(item(entries[index + 1])?.intent == .setShortcut)
+      #expect(item(entries[index + 2])?.intent == .setAIDevPath)
+      #expect(entries[index + 3] == .separator)
+      #expect(index + 4 == entries.count - 1)
     }
   }
 
@@ -104,16 +105,16 @@ struct MenuViewModelTests {
     let detail = String(repeating: "d", count: 100)
     // The fixed text is 47 characters, so fitting 60 would leave ai-dev 13: it keeps the minimum of 20.
     #expect(
-      MenuFixture(mode: .unavailable(detail: detail, remedy: nil)).titles[6]
+      MenuFixture(mode: .unavailable(detail: detail, remedy: nil)).titles[7]
         == "Live updates unavailable: \(String(repeating: "d", count: 19))…; checking every 30 s")
     // A short detail fits whole.
     #expect(
-      MenuFixture(mode: .unavailable(detail: "limit", remedy: "raise it")).titles[6]
+      MenuFixture(mode: .unavailable(detail: "limit", remedy: "raise it")).titles[7]
         == "Live updates unavailable: limit raise it; checking every 30 s")
     // In Spanish the fixed text alone is 57 characters: ai-dev's text keeps 20 as well.
     #expect(
       MenuFixture(mode: .unavailable(detail: detail, remedy: nil), bundle: TestBundles.spanish)
-        .titles[6]
+        .titles[7]
         == "Actualización en vivo no disponible: \(String(repeating: "d", count: 19))…; consulta cada 30 s"
     )
   }
@@ -123,11 +124,11 @@ struct MenuViewModelTests {
     for (mode, title) in [
       (
         UpdateMode.notRetried(.rejected),
-        "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+        "Actualización en vivo detenida para este proyecto; consulta cada 30 s"
       ),
       (.unsupported, "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"),
     ] {
-      #expect(MenuFixture(mode: mode, bundle: TestBundles.spanish).titles[6] == title)
+      #expect(MenuFixture(mode: mode, bundle: TestBundles.spanish).titles[7] == title)
     }
   }
 
@@ -136,7 +137,7 @@ struct MenuViewModelTests {
     let inUse = AIDevInUse(
       path: "/opt/tools/ai-dev", version: "v0.5.2", source: .manual(path: "/opt/tools/ai-dev"),
       usable: true)
-    let line = MenuFixture(inUse: inUse, bundle: TestBundles.spanish).items[5]
+    let line = MenuFixture(inUse: inUse, bundle: TestBundles.spanish).items[6]
     #expect(line.title == "ai-dev: /opt/tools/ai-dev (v0.5.2, fijado a mano)")
     #expect(!line.isEnabled)
     #expect(line.intent == nil)
@@ -231,16 +232,20 @@ struct MenuViewModelTests {
       (
         TestBundles.english,
         [
-          "ai-dev was not found", "Refresh Now", "Choose Project…", "/Users/me/app", "Feature…",
-          "ai-dev: not found", "Live updates: off", "Set ai-dev Path…", "Use Automatic Search",
+          "ai-dev was not found", "Open Panel", "Refresh Now", "Choose Project…", "/Users/me/app",
+          "Feature…",
+          "ai-dev: not found", "Live updates: off", "Set Panel Shortcut…", "Set ai-dev Path…",
+          "Use Automatic Search",
           "Install or Update ai-dev…", "Quit NEO",
         ]
       ),
       (
         TestBundles.spanish,
         [
-          "No se encontró ai-dev", "Actualizar ahora", "Elegir proyecto…", "/Users/me/app",
+          "No se encontró ai-dev", "Abrir panel", "Actualizar ahora", "Elegir proyecto…",
+          "/Users/me/app",
           "Feature…", "ai-dev: no encontrado", "Actualización en vivo: desactivada",
+          "Fijar atajo del panel…",
           "Fijar ruta de ai-dev…", "Usar búsqueda automática", "Instalar o actualizar ai-dev…",
           "Salir de NEO",
         ]
@@ -251,16 +256,17 @@ struct MenuViewModelTests {
         manualAIDevPath: "/opt/tools/ai-dev", bundle: bundle
       ).entries
       let intents: [MenuIntent?] = [
-        nil, .refresh, .chooseProject, nil, .chooseFeature, nil, nil, .setAIDevPath,
+        nil, .openPanel, .refresh, .chooseProject, nil, .chooseFeature, nil, nil, .setShortcut,
+        .setAIDevPath,
         .useAutomaticSearch, .openInstallPage, .quit,
       ]
       var expected = zip(titles, intents).map { MenuEntry.item(MenuItem(title: $0, intent: $1)) }
       // The data-model table: separators after Refresh Now, after Feature… and before Quit NEO.
-      expected.insert(.separator, at: 10)
-      expected.insert(.separator, at: 5)
-      expected.insert(.separator, at: 2)
+      expected.insert(.separator, at: 12)
+      expected.insert(.separator, at: 6)
+      expected.insert(.separator, at: 3)
       #expect(entries == expected)
-      #expect(entries.count == 14)
+      #expect(entries.count == 16)
     }
   }
 
@@ -293,8 +299,8 @@ struct MenuViewModelTests {
     let intents = fixture.items.compactMap(\.intent)
     #expect(
       intents == [
-        .refresh, .chooseProject, .chooseFeature, .setAIDevPath, .useAutomaticSearch,
-        .openInstallPage, .quit,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .setShortcut, .setAIDevPath,
+        .useAutomaticSearch, .openInstallPage, .quit,
       ])
     for intent in intents {
       fixture.viewModel.perform(intent)
@@ -310,14 +316,15 @@ struct MenuViewModelTests {
       ])
     #expect(fixture.effects.opened == [MenuViewModel.installPage])
     #expect(fixture.effects.quits == 1)
+    #expect(fixture.panel.calls == ["open", "refreshGuide"])
   }
 
-  @Test("MenuIntent has exactly the seven intents; none approves or abandons")
+  @Test("MenuIntent has exactly the ten intents; none approves or abandons")
   func closedIntents() {
     #expect(
       MenuIntent.allCases == [
-        .refresh, .chooseProject, .chooseFeature, .setAIDevPath, .useAutomaticSearch,
-        .openInstallPage, .quit,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .setShortcut, .removeShortcut,
+        .setAIDevPath, .useAutomaticSearch, .openInstallPage, .quit,
       ])
     for intent in MenuIntent.allCases {
       let name = String(describing: intent).lowercased()
@@ -327,11 +334,25 @@ struct MenuViewModelTests {
 
   // MARK: Intents (FR-015 to FR-018; data-model, *What each intent does*)
 
-  @Test("refresh requests one refresh")
+  @Test("Open Panel / Abrir panel is the second item and only opens the panel (spec 006 FR-010)")
+  func openPanelIntent() {
+    for (bundle, title) in [
+      (TestBundles.english, "Open Panel"), (TestBundles.spanish, "Abrir panel"),
+    ] {
+      let fixture = MenuFixture(bundle: bundle)
+      #expect(fixture.entries[1] == .item(MenuItem(title: title, intent: .openPanel)))
+      fixture.viewModel.perform(.openPanel)
+      #expect(fixture.panel.calls == ["open"])
+      #expect(fixture.service.calls.isEmpty)
+    }
+  }
+
+  @Test("refresh requests one refresh, and the guide again (spec 006 research P5)")
   func refreshIntent() {
     let fixture = MenuFixture()
     fixture.viewModel.perform(.refresh)
     #expect(fixture.service.calls == ["requestRefresh"])
+    #expect(fixture.panel.calls == ["refreshGuide"])
     #expect(fixture.dialogs.calls.isEmpty)
   }
 

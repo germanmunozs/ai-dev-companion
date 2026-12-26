@@ -20,17 +20,20 @@ struct ObservationSettingsTests {
     #expect(ObservationSettings.featureIDKey == "observation.featureID")
   }
 
-  @Test("missing or empty values → nothing chosen")
+  @Test("missing or empty values → not chosen; a project counts without a feature (spec 006)")
   func nothingChosen() {
     withSuite { defaults, settings in
-      #expect(settings.target.chosen == nil)
+      #expect(settings.target.chosenProject == nil)
+      #expect(settings.target.chosenFeature == nil)
       defaults.set("/p", forKey: ObservationSettings.projectPathKey)
-      #expect(settings.target.chosen == nil)
+      #expect(settings.target.chosenProject == "/p")
+      #expect(settings.target.chosenFeature == nil)
       defaults.set("", forKey: ObservationSettings.featureIDKey)
-      #expect(settings.target.chosen == nil)
+      #expect(settings.target.chosenFeature == nil)
       defaults.set("f", forKey: ObservationSettings.featureIDKey)
       defaults.set("", forKey: ObservationSettings.projectPathKey)
-      #expect(settings.target.chosen == nil)
+      #expect(settings.target.chosenProject == nil)
+      #expect(settings.target.chosenFeature == "f")
     }
   }
 

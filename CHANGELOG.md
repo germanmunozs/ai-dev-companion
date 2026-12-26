@@ -6,6 +6,42 @@ All notable changes to NEO are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+NEO now watches every feature of the project, and has a bubble and a panel.
+
+### Added
+
+- **A bubble** (ANP-22, spec 006). Resting the pointer on NEO shows one line that says which feature needs
+  you and why. It takes neither the keyboard nor clicks.
+- **A panel with four tabs** (ANP-22, spec 006). A click on NEO, or **Open Panel** in its menu, opens it. It is
+  read-only: nothing in it changes your project.
+  - **Now** shows what `ai-dev workflow guide` says about the chosen feature: its state, the next activity, the
+    agent for it, the missing artifacts and the commands, which you can copy.
+  - **Features** lists every feature with its state and next step. Choosing one makes it the chosen feature.
+  - **Agents** shows the agents, whether each is available, and who has each role.
+  - **Environment** shows every check of `ai-dev doctor` and how to fix the ones that fail.
+- **The panel works from the keyboard and with VoiceOver**, in English and Spanish.
+- **An optional global shortcut** that opens and closes the panel from any app. None is set at first: choose it
+  with **Set Panel Shortcut…** in the menu. It needs no permission.
+
+### Changed
+
+- NEO's face shows the most urgent state among **all the features** of the project, not only the chosen one.
+  *Suggesting* still looks only at the chosen feature. When a feature cannot be read, NEO shows *Unknown* and
+  names it, unless another one waits for your review.
+- *Celebrating* applies to a recorded approval of any feature of the project.
+- A click on NEO opens the panel; before, it did nothing.
+- When live updates are not available, NEO reads the whole project with `ai-dev watch --once` every 30 seconds.
+
+### Fixed
+
+- Opened from Finder, NEO could say that installed agents or Spec Kit were missing. ai-dev now also looks for
+  them in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Agents installed elsewhere, such as in the
+  folders of `nvm`, are still not found.
+- After changing the project or the feature, a late answer for the previous one could still be shown (ANP-18,
+  spec 002).
+
 ## [0.2.0] - 2026-12-20
 
 NEO now shows the most urgent of its states for the feature it watches.

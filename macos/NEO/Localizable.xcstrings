@@ -109,6 +109,78 @@
         }
       }
     },
+    "availability.available": {
+      "comment": "Meaning of the agent availability available.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponible"
+          }
+        }
+      }
+    },
+    "availability.configuration_invalid": {
+      "comment": "Meaning of the agent availability configuration_invalid.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent configuration is invalid"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración de agentes no es válida"
+          }
+        }
+      }
+    },
+    "availability.inconsistent": {
+      "comment": "Meaning of the agent availability inconsistent.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inconsistent information"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Información incoherente"
+          }
+        }
+      }
+    },
+    "availability.unavailable": {
+      "comment": "Meaning of the agent availability unavailable.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible"
+          }
+        }
+      }
+    },
     "dialog.cancel": {
       "comment": "Button: keep the current feature id.",
       "extractionState": "manual",
@@ -217,6 +289,96 @@
         }
       }
     },
+    "dialog.shortcut.field": {
+      "comment": "Shortcut dialog: name of the field, for VoiceOver.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atajo"
+          }
+        }
+      }
+    },
+    "dialog.shortcut.message": {
+      "comment": "Shortcut dialog: explanation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the keys that will open and close NEO's panel from any app. Use Command, Control or Option. NEO cannot detect some combinations that macOS already uses, so try yours after setting it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa las teclas que abrirán y cerrarán el panel de NEO desde cualquier app. Usa Comando, Control u Opción. NEO no puede detectar algunas combinaciones que ya usa macOS, así que prueba la tuya después de fijarla."
+          }
+        }
+      }
+    },
+    "dialog.shortcut.placeholder": {
+      "comment": "Shortcut dialog: the field before any combination is pressed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the keys"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa las teclas"
+          }
+        }
+      }
+    },
+    "dialog.shortcut.refused": {
+      "comment": "Shortcut dialog: the system refused the combination. %@ = the combination, such as ⌃⌥N.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cannot be used: another app already uses it. The previous shortcut has not changed. Press another combination."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede usar %@: ya la usa otra app. El atajo anterior no ha cambiado. Pulsa otra combinación."
+          }
+        }
+      }
+    },
+    "dialog.shortcut.title": {
+      "comment": "Shortcut dialog: title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Panel Shortcut"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atajo del panel"
+          }
+        }
+      }
+    },
     "dialog.use": {
       "comment": "Button of the ai-dev file picker.",
       "extractionState": "manual",
@@ -231,6 +393,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usar"
+          }
+        }
+      }
+    },
+    "key.space": {
+      "comment": "Name of the space bar in a shortcut.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espacio"
+          }
+        }
+      }
+    },
+    "mark.awaitingReview": {
+      "comment": "Panel, Features tab: mark of a feature that waits for a person's review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for review"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espera revisión"
+          }
+        }
+      }
+    },
+    "mark.chosen": {
+      "comment": "Panel, Features tab: mark of the chosen feature.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chosen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegida"
+          }
+        }
+      }
+    },
+    "mark.chosenAgent": {
+      "comment": "Panel, Agents tab: mark of an agent chosen for the project.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chosen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegido"
+          }
+        }
+      }
+    },
+    "mark.fails": {
+      "comment": "Panel, Environment tab: the check fails.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fails"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falla"
+          }
+        }
+      }
+    },
+    "mark.passes": {
+      "comment": "Panel, Environment tab: the check passes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasa"
+          }
+        }
+      }
+    },
+    "mark.unreadable": {
+      "comment": "Panel, Features tab: mark of a feature ai-dev cannot read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot be read"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede leer"
+          }
+        }
+      }
+    },
+    "menu.changeShortcut": {
+      "comment": "Menu: opens the dialog that changes the panel's global shortcut. %@ = the current one, such as ⌃⌥N.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Panel Shortcut (%@)…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar atajo del panel (%@)…"
           }
         }
       }
@@ -307,6 +613,24 @@
         }
       }
     },
+    "menu.openPanel": {
+      "comment": "Menu item: opens the panel.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Panel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir panel"
+          }
+        }
+      }
+    },
     "menu.quit": {
       "comment": "Menu item: quit the app.",
       "extractionState": "manual",
@@ -343,6 +667,24 @@
         }
       }
     },
+    "menu.removeShortcut": {
+      "comment": "Menu: removes the panel's global shortcut.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Panel Shortcut"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar atajo del panel"
+          }
+        }
+      }
+    },
     "menu.setAIDevPath": {
       "comment": "Menu item: choose the ai-dev executable by hand.",
       "extractionState": "manual",
@@ -357,6 +699,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fijar ruta de ai-dev…"
+          }
+        }
+      }
+    },
+    "menu.setShortcut": {
+      "comment": "Menu: opens the dialog that sets the panel's global shortcut.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Panel Shortcut…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijar atajo del panel…"
+          }
+        }
+      }
+    },
+    "menu.shortcutNotWorking": {
+      "comment": "Menu, disabled line: the system refused the stored shortcut.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The panel shortcut is not working: another app uses it"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El atajo del panel no funciona: otra app lo usa"
           }
         }
       }
@@ -398,19 +776,19 @@
       }
     },
     "mode.notRetried": {
-      "comment": "Menu line: live updates are not retried for this feature (project gone or id rejected).",
+      "comment": "Menu line: live updates are not retried for this project (project gone, or ai-dev answered with a usage error).",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live updates stopped for this feature; checking every 30 s"
+            "value": "Live updates stopped for this project; checking every 30 s"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualización en vivo detenida para esta feature; consulta cada 30 s"
+            "value": "Actualización en vivo detenida para este proyecto; consulta cada 30 s"
           }
         }
       }
@@ -523,6 +901,474 @@
         }
       }
     },
+    "outcome.artifacts_inconsistent": {
+      "comment": "Meaning of the guide outcome artifacts_inconsistent.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artifacts are missing for this state"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faltan artefactos para este estado"
+          }
+        }
+      }
+    },
+    "outcome.feature_unknown": {
+      "comment": "Meaning of the guide outcome feature_unknown.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev does not know this feature"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no conoce esta feature"
+          }
+        }
+      }
+    },
+    "outcome.state_invalid": {
+      "comment": "Meaning of the guide outcome state_invalid.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workflow state is invalid"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado de workflow no es válido"
+          }
+        }
+      }
+    },
+    "outcome.step_recommended": {
+      "comment": "Meaning of the guide outcome step_recommended.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is a next step"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay un siguiente paso"
+          }
+        }
+      }
+    },
+    "outcome.workflow_terminal": {
+      "comment": "Meaning of the guide outcome workflow_terminal.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The feature is finished"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La feature ha terminado"
+          }
+        }
+      }
+    },
+    "panel.activity": {
+      "comment": "Panel row heading: the recommended activity.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actividad"
+          }
+        }
+      }
+    },
+    "panel.agent": {
+      "comment": "Panel row heading: the agent for the role.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agente"
+          }
+        }
+      }
+    },
+    "panel.chooseFeature": {
+      "comment": "Panel, Now tab: no feature is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a feature"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una feature"
+          }
+        }
+      }
+    },
+    "panel.copy": {
+      "comment": "Panel button: copies a command.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar"
+          }
+        }
+      }
+    },
+    "panel.feature": {
+      "comment": "Panel row heading: the chosen feature.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature"
+          }
+        }
+      }
+    },
+    "panel.missingArtifact": {
+      "comment": "Panel row heading: an artifact the feature lacks.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing artifact"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta el artefacto"
+          }
+        }
+      }
+    },
+    "panel.nextStep": {
+      "comment": "Panel, Features tab: the feature's next activity. %@ is ai-dev's activity, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next step: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siguiente paso: %@"
+          }
+        }
+      }
+    },
+    "panel.noFeatures": {
+      "comment": "Panel, Features tab: the project has none.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project has no features"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este proyecto no tiene features"
+          }
+        }
+      }
+    },
+    "panel.outcome": {
+      "comment": "Panel row heading: the outcome of ai-dev's guide.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guidance"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orientación"
+          }
+        }
+      }
+    },
+    "panel.reading": {
+      "comment": "Panel: the first answer has not arrived.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo…"
+          }
+        }
+      }
+    },
+    "panel.reason": {
+      "comment": "Panel, Agents tab: heading of a reason why the configuration is not valid.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo"
+          }
+        }
+      }
+    },
+    "panel.remediation": {
+      "comment": "Panel, Environment tab: what to do about a failing check. %@ is ai-dev's text, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to do: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué hacer: %@"
+          }
+        }
+      }
+    },
+    "panel.role": {
+      "comment": "Panel row heading: the role of the activity.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rol"
+          }
+        }
+      }
+    },
+    "panel.showFeatures": {
+      "comment": "Panel button: goes to the Features tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Features"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver features"
+          }
+        }
+      }
+    },
+    "panel.source": {
+      "comment": "Panel, Agents tab: heading of where the assignment of agents to roles comes from.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assignment"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asignación"
+          }
+        }
+      }
+    },
+    "panel.tab.agents": {
+      "comment": "Panel tab: agents and roles.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agents"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes"
+          }
+        }
+      }
+    },
+    "panel.tab.environment": {
+      "comment": "Panel tab: ai-dev's environment checks.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environment"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entorno"
+          }
+        }
+      }
+    },
+    "panel.tab.features": {
+      "comment": "Panel tab: the project's features.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Features"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Features"
+          }
+        }
+      }
+    },
+    "panel.tab.now": {
+      "comment": "Panel tab: what to do next.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora"
+          }
+        }
+      }
+    },
+    "panel.updating": {
+      "comment": "Panel: a newer answer is on its way.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizando…"
+          }
+        }
+      }
+    },
+    "panel.warning": {
+      "comment": "Panel, Agents tab: heading of a warning from ai-dev.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso"
+          }
+        }
+      }
+    },
     "reason.aiDevFailed": {
       "comment": "Unknown status: ai-dev failed. %@ = exit code.",
       "extractionState": "manual",
@@ -595,24 +1441,6 @@
         }
       }
     },
-    "reason.environmentUnreadable": {
-      "comment": "Unknown: ai-dev doctor, or the watch environment, could not be read.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not read the environment check from ai-dev"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo leer la comprobación del entorno de ai-dev"
-          }
-        }
-      }
-    },
     "reason.featureUnknown": {
       "comment": "Unknown status: ai-dev does not know the feature. %@ = feature id, verbatim.",
       "extractionState": "manual",
@@ -649,38 +1477,38 @@
         }
       }
     },
-    "reason.nextStepUnreadable": {
-      "comment": "Unknown: ai-dev workflow next, or the watch next step, could not be read.",
+    "reason.notStarted": {
+      "comment": "Panel: ai-dev's process could not be started.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read the next step from ai-dev"
+            "value": "ai-dev could not be started"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo leer el siguiente paso de ai-dev"
+            "value": "No se pudo iniciar ai-dev"
           }
         }
       }
     },
     "reason.nothingChosen": {
-      "comment": "Unknown status: no project or feature chosen.",
+      "comment": "Unknown status: no project chosen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a project and a feature"
+            "value": "Choose a project"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige un proyecto y una feature"
+            "value": "Elige un proyecto"
           }
         }
       }
@@ -699,6 +1527,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se encuentra la carpeta del proyecto"
+          }
+        }
+      }
+    },
+    "reason.projectUnreadable": {
+      "comment": "Unknown status: ai-dev answered that it cannot read the project, without saying why.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev cannot read the project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no puede leer el proyecto"
+          }
+        }
+      }
+    },
+    "reason.projectUnreadableDetail": {
+      "comment": "Unknown status: ai-dev answered that it cannot read the project. %@ = ai-dev's explanation, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev cannot read the project: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no puede leer el proyecto: %@"
           }
         }
       }
@@ -757,8 +1621,296 @@
         }
       }
     },
+    "role.implementation": {
+      "comment": "Name of the role implementation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Implementation"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Implementación"
+          }
+        }
+      }
+    },
+    "role.planning": {
+      "comment": "Name of the role planning.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planificación"
+          }
+        }
+      }
+    },
+    "role.remediation": {
+      "comment": "Name of the role remediation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remediation"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección"
+          }
+        }
+      }
+    },
+    "role.review": {
+      "comment": "Name of the role review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisión"
+          }
+        }
+      }
+    },
+    "role.specification": {
+      "comment": "Name of the role specification.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Specification"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Especificación"
+          }
+        }
+      }
+    },
+    "setup.configuration_invalid": {
+      "comment": "The project's agent configuration is not valid. Shown before ai-dev's token.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The configuration is not valid"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración no es válida"
+          }
+        }
+      }
+    },
+    "source.built_in": {
+      "comment": "The assignment of agents is ai-dev's own. Shown before ai-dev's token.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev's default"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La predeterminada de ai-dev"
+          }
+        }
+      }
+    },
+    "source.project": {
+      "comment": "The assignment of agents comes from the project. Shown before ai-dev's token.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From this project's configuration"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De la configuración de este proyecto"
+          }
+        }
+      }
+    },
+    "state.abandoned": {
+      "comment": "Name of the workflow state abandoned.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandoned"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonada"
+          }
+        }
+      }
+    },
+    "state.approved": {
+      "comment": "Name of the workflow state approved.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobada"
+          }
+        }
+      }
+    },
+    "state.draft": {
+      "comment": "Name of the workflow state draft.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador"
+          }
+        }
+      }
+    },
+    "state.implemented": {
+      "comment": "Name of the workflow state implemented.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Implemented"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Implementada"
+          }
+        }
+      }
+    },
+    "state.planned": {
+      "comment": "Name of the workflow state planned.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planificada"
+          }
+        }
+      }
+    },
+    "state.specified": {
+      "comment": "Name of the workflow state specified.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Specified"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Especificada"
+          }
+        }
+      }
+    },
+    "state.tasked": {
+      "comment": "Name of the workflow state tasked.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasked"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con tareas"
+          }
+        }
+      }
+    },
+    "status.andMore": {
+      "comment": "A status text about one feature when more share the state. %1$@ = that text, %2$@ = how many more.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (and %2$@ more)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (y %2$@ más)"
+          }
+        }
+      }
+    },
     "status.awaitingReview": {
-      "comment": "Status: the observed feature waits for a human review. %@ = feature id, verbatim.",
+      "comment": "Status: a feature waits for a human review. %@ = feature id, verbatim.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -811,6 +1963,24 @@
         }
       }
     },
+    "status.idleProject": {
+      "comment": "Status: nothing needs attention, with no feature chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing needs your attention"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada necesita tu atención"
+          }
+        }
+      }
+    },
     "status.satisfied": {
       "comment": "Status: the latest agent run succeeded less than 10 s ago (Satisfecha); finishing is not approving. Not reachable in the app until ANP-24. %@ = feature id, verbatim.",
       "extractionState": "manual",
@@ -848,19 +2018,19 @@
       }
     },
     "status.unwell": {
-      "comment": "Status: an environment check fails (Indispuesta). %1$@ = feature id, %2$@ = the check name from ai-dev doctor, both verbatim.",
+      "comment": "Status: an environment check of the project fails (Indispuesta). %@ = the check name from ai-dev, verbatim.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ — environment check failing: %2$@"
+            "value": "Environment check failing: %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ — falla una comprobación del entorno: %2$@"
+            "value": "Falla una comprobación del entorno: %@"
           }
         }
       }

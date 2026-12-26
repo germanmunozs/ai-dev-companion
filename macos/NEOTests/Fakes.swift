@@ -114,6 +114,16 @@ final class FakeObservationService: ObservationService {
     snapshot = next
   }
 
+  /// Publishes what one observation gave, as the refresher does.
+  func publish(_ status: NEOStatus = NEOStatus(state: .idle), project: ProjectSnapshot?) {
+    var next = snapshot
+    next.status = status
+    next.project = project
+    next.isObserved = true
+    next.publishCount += 1
+    snapshot = next
+  }
+
   func requestRefresh() { calls.append("requestRefresh") }
 
   func updateTarget(projectPath: String, featureID: String) {
@@ -176,18 +186,23 @@ final class FakeDialogs: TargetDialogPresenting {
   var featureAnswer: String?
   var aiDevAnswer: String?
   private(set) var calls: [String] = []
+  /// Runs while each dialog would be open.
+  var onCall: () -> Void = {}
 
   func chooseProject(current: String?) -> String? {
+    onCall()
     calls.append("chooseProject \(current ?? "nil")")
     return projectAnswer
   }
 
   func chooseFeature(current: String) -> String? {
+    onCall()
     calls.append("chooseFeature \(current)")
     return featureAnswer
   }
 
   func chooseAIDev(current: String?) -> String? {
+    onCall()
     calls.append("chooseAIDev \(current ?? "nil")")
     return aiDevAnswer
   }
@@ -197,9 +212,11 @@ final class FakeDialogs: TargetDialogPresenting {
 @MainActor
 final class FakeEffects: AppEffects {
   private(set) var opened: [URL] = []
+  private(set) var copied: [String] = []
   private(set) var quits = 0
 
   func open(_ url: URL) { opened.append(url) }
+  func copy(_ text: String) { copied.append(text) }
   func quit() { quits += 1 }
 }
 
@@ -210,6 +227,8 @@ struct MenuFixture {
   let preferences: FakePreferences
   let dialogs = FakeDialogs()
   let effects = FakeEffects()
+  let panel = FakePanel()
+  let shortcut = ShortcutRig()
   let viewModel: MenuViewModel
 
   init(
@@ -225,7 +244,7 @@ struct MenuFixture {
     service.snapshot.inUse = inUse
     viewModel = MenuViewModel(
       service: service, preferences: preferences, dialogs: dialogs, effects: effects,
-      text: StatusText(bundle: bundle))
+      panel: panel, shortcut: shortcut.shortcut, text: StatusText(bundle: bundle))
   }
 
   var entries: [MenuEntry] { viewModel.entries }
