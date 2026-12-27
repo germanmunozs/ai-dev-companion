@@ -17,6 +17,7 @@ final class PanelWindowController {
 
   let window = PanelWindow()
   private let viewModel: PanelViewModel
+  private let keyboard: KeyboardReturn
   private let takeKeyboard: @MainActor (PanelWindow) -> Void
   private let watchClicksOutside: WatchClicks
   private var stopWatching: (() -> Void)?
@@ -25,11 +26,12 @@ final class PanelWindowController {
 
   /// Tests replace both closures: neither the keyboard nor the clicks of who runs them are touched.
   init(
-    viewModel: PanelViewModel,
+    viewModel: PanelViewModel, keyboard: KeyboardReturn = KeyboardReturn(),
     takeKeyboard: @escaping @MainActor (PanelWindow) -> Void = { $0.takeKeyboard() },
     watchClicksOutside: @escaping WatchClicks = PanelWindowController.monitorClicks
   ) {
     self.viewModel = viewModel
+    self.keyboard = keyboard
     self.takeKeyboard = takeKeyboard
     self.watchClicksOutside = watchClicksOutside
     window.onKey = { [weak viewModel] key in viewModel?.key(key) ?? false }
@@ -55,6 +57,7 @@ final class PanelWindowController {
     if !shown.isOpen, host != nil {
       host = nil
       window.contentView = NSView()
+      keyboard.giveBack()
     }
   }
 
@@ -70,7 +73,11 @@ final class PanelWindowController {
     window.invalidateShadow()
     // Only an opening, or the end of a dialog, takes the keyboard; a move does not (FR-021).
     guard stopWatching == nil else { return }
-    stopWatching = watchClicksOutside { [weak viewModel] in viewModel?.close() }
+    stopWatching = watchClicksOutside { [weak viewModel, keyboard] in
+      keyboard.clickedOutside()
+      viewModel?.close()
+    }
+    window.takesKeyboardAgain = !keyboard.isPending
     takeKeyboard(window)
   }
 

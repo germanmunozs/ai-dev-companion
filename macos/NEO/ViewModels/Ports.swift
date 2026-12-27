@@ -58,8 +58,41 @@ protocol GuideService: AnyObject, Observable {
 @MainActor
 protocol PanelCommands: AnyObject {
   func open()
+  /// Opens on this tab, or changes the tab of an open panel; false when it cannot be on screen.
+  func show(_ tab: PanelTab) -> Bool
+  var isOpen: Bool { get }
+  /// How many times it has opened.
+  var openings: Int { get }
   /// Reads the guide again, if it is shown.
   func refreshGuide()
+}
+
+/// Whether macOS lets NEO show notifications.
+enum NotificationPermission: Sendable, Equatable {
+  case notAsked
+  case allowed
+  case denied
+}
+
+/// A notification that is still in Notification Center.
+struct DeliveredNotification: Sendable, Equatable {
+  var id: String
+  var subject: NotificationSubject
+}
+
+/// macOS's notifications (spec 007 research N5). They are plain text, without sound, buttons or text
+/// fields.
+@MainActor
+protocol NotificationCenterPort: AnyObject {
+  /// Called with what the clicked notification is about, nil when it cannot be read. It returns whether
+  /// the panel is open.
+  var onClick: ((NotificationSubject?) -> Bool)? { get set }
+  func permission() async -> NotificationPermission
+  /// Lets macOS ask the user, once. An error counts as `denied`: macOS can refuse without asking.
+  func requestPermission() async -> NotificationPermission
+  func send(id: String, title: String, body: String, subject: NotificationSubject) async
+  func delivered() async -> [DeliveredNotification]
+  func remove(ids: [String]) async
 }
 
 /// Effects only AppKit can produce (research M6).

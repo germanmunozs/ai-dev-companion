@@ -9,9 +9,17 @@ struct StatusText {
   static let menuLimit = 60
 
   let bundle: Bundle
+  /// How times are written; tests fix both.
+  let locale: Locale
+  let timeZone: TimeZone
 
-  init(bundle: Bundle = .main) {
+  init(
+    bundle: Bundle = .main, locale: Locale = .autoupdatingCurrent,
+    timeZone: TimeZone = .autoupdatingCurrent
+  ) {
     self.bundle = bundle
+    self.locale = locale
+    self.timeZone = timeZone
   }
 
   /// The full text: the VoiceOver value. Never cut.
@@ -81,6 +89,32 @@ struct StatusText {
     others > 0 ? format("status.andMore", text, String(others)) : text
   }
 
+  /// Characters of a feature's id kept in a notification.
+  static let notificationIDLimit = 60
+
+  struct NotificationText: Equatable {
+    var title: String
+    var body: String
+  }
+
+  /// A notification's text (spec 007 contracts/ui-surface.md, research N8). What is expected is in the
+  /// title, so a long id never hides it.
+  func notification(_ subject: NotificationSubject) -> NotificationText {
+    switch subject {
+    case .reviews(_, let features):
+      let first = PlainText.truncatedMiddle(
+        PlainText.singleLine(features.first ?? ""), to: Self.notificationIDLimit)
+      return NotificationText(
+        title: localized("notification.review"),
+        body: features.count > 1
+          ? format("notification.several", first, String(features.count - 1)) : first)
+    case .agentRunFailed:
+      return NotificationText(
+        title: localized("notification.agentRunFailed"),
+        body: localized("notification.agentRunFailed.body"))
+    }
+  }
+
   /// The least of ai-dev's text kept in the menu's mode line.
   static let menuDetailMinimum = 20
 
@@ -132,6 +166,16 @@ struct StatusText {
 
   func localized(_ key: String) -> String {
     bundle.localizedString(forKey: key, value: nil, table: "Localizable")
+  }
+
+  func notificationsSilenced(until date: Date) -> String {
+    // `Date.FormatStyle` writes "9:00" where the region writes "09:00".
+    let time = DateFormatter()
+    time.locale = locale
+    time.timeZone = timeZone
+    time.dateStyle = .none
+    time.timeStyle = .short
+    return format("menu.notificationsSilenced", time.string(from: date))
   }
 
   /// Every argument is a `String` inserted with `%@`, so no value is ever read as a format.

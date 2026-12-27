@@ -35,7 +35,8 @@ struct StatusMenuTests {
       titles(english) == [
         "004-login is draft — nothing to do", "Open Panel", "Refresh Now", "Choose Project…",
         "/Users/me/app",
-        "Feature…", "ai-dev: not found", "Live updates: off", "Set Panel Shortcut…",
+        "Feature…", "Turn On Notifications", "ai-dev: not found", "Live updates: off",
+        "Set Panel Shortcut…",
         "Set ai-dev Path…", "Quit NEO",
       ])
     let spanish = render(
@@ -45,7 +46,8 @@ struct StatusMenuTests {
       titles(spanish) == [
         "004-login está en draft: nada que hacer", "Abrir panel", "Actualizar ahora",
         "Elegir proyecto…",
-        "/Users/me/app", "Feature…", "ai-dev: no encontrado", "Actualización en vivo: desactivada",
+        "/Users/me/app", "Feature…", "Activar notificaciones", "ai-dev: no encontrado",
+        "Actualización en vivo: desactivada",
         "Fijar atajo del panel…", "Fijar ruta de ai-dev…", "Salir de NEO",
       ])
   }
@@ -64,7 +66,8 @@ struct StatusMenuTests {
     }
     #expect(
       performed() == [
-        .openPanel, .refresh, .chooseProject, .chooseFeature, .setShortcut, .setAIDevPath,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .turnOnNotifications, .setShortcut,
+        .setAIDevPath,
         .useAutomaticSearch, .quit,
       ])
   }
@@ -87,5 +90,32 @@ struct StatusMenuTests {
         #expect(rendered.attributedTitle == nil, "plain titles only (FR-020)")
       }
     }
+  }
+
+  @Test("an open menu follows the permission, and nothing else (spec 007 FR-016)")
+  func followsThePermission() async {
+    let fixture = MenuFixture(
+      status: NEOStatus(state: .idle, featureID: "a", workflowState: "draft"),
+      notificationsEnabled: true)
+    #expect(await eventually { fixture.center.calls.contains("permission") })
+    let open = OpenMenu(fixture.viewModel) { _ in }
+    let menu = open.menu
+    let before = titles(menu)
+    // A new status does not move the items under the pointer.
+    fixture.service.publish(NEOStatus(state: .unknown, reason: .aiDevNotFound))
+    for _ in 0..<50 { await Task.yield() }
+    #expect(titles(menu) == before)
+    fixture.center.current = .denied
+    fixture.viewModel.menuWillOpen()
+    #expect(await eventually { titles(menu).contains { $0.hasPrefix("macOS is blocking") } })
+    #expect(!menu.autoenablesItems)
+    // Closed, it is not followed any more.
+    open.close()
+    let last = titles(menu)
+    fixture.center.current = .allowed
+    fixture.viewModel.menuWillOpen()
+    #expect(await eventually { fixture.notifications.situation == .on })
+    for _ in 0..<50 { await Task.yield() }
+    #expect(titles(menu) == last)
   }
 }

@@ -78,6 +78,9 @@ no_match -rnE 'workflow-state\.json|\.ai-dev/' macos/NEO macos/NEOKit/Sources
 no_match -rnE '"(approve|abandon|agent)"' macos/NEO macos/NEOKit/Sources
 no_match -rnE 'URLSession|NWConnection|NSURLConnection|CFStream|URLRequest' macos/NEO macos/NEOKit/Sources
 no_match -rnE 'FSEvent|DispatchSource\.makeFileSystemObjectSource|kqueue|NSFilePresenter' macos/NEO macos/NEOKit/Sources
+# A notification can have a button or a text field only through these (spec 007 research N9).
+no_match -rnE 'UNNotificationAction|UNNotificationCategory|UNTextInput|setNotificationCategories|categoryIdentifier' \
+	macos/NEO macos/NEOKit/Sources
 echo "no matches"
 
 # ADR-007's dependency rule (specs/003-mvvm-architecture/contracts/architecture.md): first prove the

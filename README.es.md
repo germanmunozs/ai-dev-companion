@@ -42,6 +42,9 @@ Esto está en el código fuente, pero no en la descarga de la v0.2.0:
   feature elegida, con sus comandos listos para copiar), *Features*, *Agentes* y *Entorno*. Es de solo lectura.
 - **Un atajo global opcional** para abrir el panel. Se fija con **Fijar atajo del panel…** en el menú de NEO. Al
   principio no hay ninguno, y no necesita permisos.
+- **Notificaciones.** NEO puede avisarte cuando una feature empieza a esperar tu revisión. Están desactivadas hasta que
+  eliges **Activar notificaciones** en su menú, donde también puedes silenciarlas una hora. Un clic en un aviso abre el
+  panel con esa feature. No tienen botones, así que desde un aviso no se aprueba nada.
 
 El panel se maneja sin el puntero, y con VoiceOver:
 
@@ -108,7 +111,8 @@ menú.
 
 NEO no envía nada por la red. La única excepción es **Instalar o actualizar ai-dev…**, que abre una
 página fija en tu navegador cuando la eliges. NEO guarda su configuración en sus propias preferencias:
-el proyecto, la feature y la ruta de ai-dev. No pide ningún permiso.
+el proyecto, la feature y la ruta de ai-dev. No pide ningún permiso. La próxima versión pide uno, el de las
+notificaciones de macOS, y solo cuando las activas.
 
 ## Compilar desde el código
 

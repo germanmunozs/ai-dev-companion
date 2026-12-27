@@ -73,7 +73,8 @@ struct MenuViewModelTests {
   }
 
   @Test(
-    "the ai-dev and mode lines are disabled, between Feature… and Quit NEO, separated from both")
+    "the ai-dev and mode lines are disabled, between the notifications and Quit NEO, separated from both"
+  )
   func modeLine() {
     for (bundle, title) in [
       (TestBundles.english, "Live updates: on"),
@@ -86,11 +87,11 @@ struct MenuViewModelTests {
       }
       #expect(item(entries[index])?.isEnabled == false)
       #expect(item(entries[index])?.intent == nil)
-      // The ai-dev line comes first, after the separator that follows Feature….
+      // The ai-dev line comes first, after the separator that follows the notifications.
       #expect(item(entries[index - 1])?.title.hasPrefix("ai-dev: ") == true)
       #expect(item(entries[index - 1])?.isEnabled == false)
       #expect(entries[index - 2] == .separator)
-      #expect(item(entries[index - 3])?.intent == .chooseFeature)
+      #expect(item(entries[index - 3])?.intent == .turnOnNotifications)
       // Then the panel's shortcut, Set ai-dev Path…, a separator and Quit NEO.
       #expect(item(entries[index + 1])?.intent == .setShortcut)
       #expect(item(entries[index + 2])?.intent == .setAIDevPath)
@@ -105,16 +106,16 @@ struct MenuViewModelTests {
     let detail = String(repeating: "d", count: 100)
     // The fixed text is 47 characters, so fitting 60 would leave ai-dev 13: it keeps the minimum of 20.
     #expect(
-      MenuFixture(mode: .unavailable(detail: detail, remedy: nil)).titles[7]
+      MenuFixture(mode: .unavailable(detail: detail, remedy: nil)).titles[8]
         == "Live updates unavailable: \(String(repeating: "d", count: 19))…; checking every 30 s")
     // A short detail fits whole.
     #expect(
-      MenuFixture(mode: .unavailable(detail: "limit", remedy: "raise it")).titles[7]
+      MenuFixture(mode: .unavailable(detail: "limit", remedy: "raise it")).titles[8]
         == "Live updates unavailable: limit raise it; checking every 30 s")
     // In Spanish the fixed text alone is 57 characters: ai-dev's text keeps 20 as well.
     #expect(
       MenuFixture(mode: .unavailable(detail: detail, remedy: nil), bundle: TestBundles.spanish)
-        .titles[7]
+        .titles[8]
         == "Actualización en vivo no disponible: \(String(repeating: "d", count: 19))…; consulta cada 30 s"
     )
   }
@@ -128,7 +129,7 @@ struct MenuViewModelTests {
       ),
       (.unsupported, "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"),
     ] {
-      #expect(MenuFixture(mode: mode, bundle: TestBundles.spanish).titles[7] == title)
+      #expect(MenuFixture(mode: mode, bundle: TestBundles.spanish).titles[8] == title)
     }
   }
 
@@ -137,7 +138,7 @@ struct MenuViewModelTests {
     let inUse = AIDevInUse(
       path: "/opt/tools/ai-dev", version: "v0.5.2", source: .manual(path: "/opt/tools/ai-dev"),
       usable: true)
-    let line = MenuFixture(inUse: inUse, bundle: TestBundles.spanish).items[6]
+    let line = MenuFixture(inUse: inUse, bundle: TestBundles.spanish).items[7]
     #expect(line.title == "ai-dev: /opt/tools/ai-dev (v0.5.2, fijado a mano)")
     #expect(!line.isEnabled)
     #expect(line.intent == nil)
@@ -233,7 +234,7 @@ struct MenuViewModelTests {
         TestBundles.english,
         [
           "ai-dev was not found", "Open Panel", "Refresh Now", "Choose Project…", "/Users/me/app",
-          "Feature…",
+          "Feature…", "Turn On Notifications",
           "ai-dev: not found", "Live updates: off", "Set Panel Shortcut…", "Set ai-dev Path…",
           "Use Automatic Search",
           "Install or Update ai-dev…", "Quit NEO",
@@ -244,7 +245,8 @@ struct MenuViewModelTests {
         [
           "No se encontró ai-dev", "Abrir panel", "Actualizar ahora", "Elegir proyecto…",
           "/Users/me/app",
-          "Feature…", "ai-dev: no encontrado", "Actualización en vivo: desactivada",
+          "Feature…", "Activar notificaciones", "ai-dev: no encontrado",
+          "Actualización en vivo: desactivada",
           "Fijar atajo del panel…",
           "Fijar ruta de ai-dev…", "Usar búsqueda automática", "Instalar o actualizar ai-dev…",
           "Salir de NEO",
@@ -256,17 +258,19 @@ struct MenuViewModelTests {
         manualAIDevPath: "/opt/tools/ai-dev", bundle: bundle
       ).entries
       let intents: [MenuIntent?] = [
-        nil, .openPanel, .refresh, .chooseProject, nil, .chooseFeature, nil, nil, .setShortcut,
+        nil, .openPanel, .refresh, .chooseProject, nil, .chooseFeature,
+        .turnOnNotifications, nil, nil, .setShortcut,
         .setAIDevPath,
         .useAutomaticSearch, .openInstallPage, .quit,
       ]
       var expected = zip(titles, intents).map { MenuEntry.item(MenuItem(title: $0, intent: $1)) }
-      // The data-model table: separators after Refresh Now, after Feature… and before Quit NEO.
-      expected.insert(.separator, at: 12)
+      // The data-model table: separators after Refresh Now, after Feature…, after the notifications and before Quit NEO.
+      expected.insert(.separator, at: 13)
+      expected.insert(.separator, at: 7)
       expected.insert(.separator, at: 6)
       expected.insert(.separator, at: 3)
       #expect(entries == expected)
-      #expect(entries.count == 16)
+      #expect(entries.count == 18)
     }
   }
 
@@ -299,8 +303,8 @@ struct MenuViewModelTests {
     let intents = fixture.items.compactMap(\.intent)
     #expect(
       intents == [
-        .openPanel, .refresh, .chooseProject, .chooseFeature, .setShortcut, .setAIDevPath,
-        .useAutomaticSearch, .openInstallPage, .quit,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .turnOnNotifications,
+        .setShortcut, .setAIDevPath, .useAutomaticSearch, .openInstallPage, .quit,
       ])
     for intent in intents {
       fixture.viewModel.perform(intent)
@@ -319,11 +323,13 @@ struct MenuViewModelTests {
     #expect(fixture.panel.calls == ["open", "refreshGuide"])
   }
 
-  @Test("MenuIntent has exactly the ten intents; none approves or abandons")
+  @Test("MenuIntent has exactly the fourteen intents; none approves or abandons")
   func closedIntents() {
     #expect(
       MenuIntent.allCases == [
-        .openPanel, .refresh, .chooseProject, .chooseFeature, .setShortcut, .removeShortcut,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .turnOnNotifications,
+        .turnOffNotifications, .silenceNotifications, .resumeNotifications, .setShortcut,
+        .removeShortcut,
         .setAIDevPath, .useAutomaticSearch, .openInstallPage, .quit,
       ])
     for intent in MenuIntent.allCases {
@@ -426,5 +432,85 @@ struct MenuViewModelTests {
     #expect(fixture.effects.quits == 1)
     #expect(fixture.effects.opened.isEmpty)
     #expect(fixture.service.calls.isEmpty)
+  }
+
+  // MARK: Notifications (spec 007 contracts/ui-surface.md, *Menu*)
+
+  /// The entries between the separator after Feature… and the next one.
+  private func notificationGroup(_ fixture: MenuFixture) -> [MenuItem] {
+    let entries = fixture.entries
+    let start = entries.firstIndex { item($0)?.intent == .chooseFeature }! + 1
+    #expect(entries[start] == .separator)
+    return entries[(start + 1)...].prefix { $0 != .separator }.compactMap(item)
+  }
+
+  @Test("the notifications group, in every situation, in English and Spanish (FR-014, FR-016)")
+  func notificationSituations() async {
+    for (bundle, on, off, waiting, blocked) in [
+      (
+        TestBundles.english, "Turn On Notifications", "Turn Off Notifications",
+        "Waiting for macOS's permission…",
+        "macOS is blocking NEO's notifications. Allow them in System Settings → Notifications → NEO"
+      ),
+      (
+        TestBundles.spanish, "Activar notificaciones", "Desactivar notificaciones",
+        "Esperando el permiso de macOS…",
+        "macOS bloquea las notificaciones de NEO. Permítelas en Ajustes del Sistema → Notificaciones → NEO"
+      ),
+    ] {
+      let fixture = MenuFixture(bundle: bundle)
+      let turnOff = MenuItem(title: off, intent: .turnOffNotifications)
+      fixture.center.current = .notAsked
+      #expect(notificationGroup(fixture) == [MenuItem(title: on, intent: .turnOnNotifications)])
+      fixture.center.hold()
+      fixture.viewModel.perform(.turnOnNotifications)
+      #expect(notificationGroup(fixture) == [MenuItem(title: waiting, intent: nil), turnOff])
+      fixture.center.release()
+      let silence = MenuItem(
+        title: bundle == TestBundles.english
+          ? "Silence Notifications for 1 Hour" : "Silenciar notificaciones 1 hora",
+        intent: .silenceNotifications)
+      #expect(await eventually { self.notificationGroup(fixture) == [silence, turnOff] })
+      fixture.center.current = .denied
+      fixture.viewModel.menuWillOpen()
+      #expect(
+        await eventually {
+          self.notificationGroup(fixture) == [MenuItem(title: blocked, intent: nil), turnOff]
+        })
+      fixture.viewModel.perform(.turnOffNotifications)
+      #expect(notificationGroup(fixture) == [MenuItem(title: on, intent: .turnOnNotifications)])
+    }
+  }
+
+  @Test("silenced, the menu says until when, as the language and the region write it (FR-017)")
+  func silencedMenu() {
+    // The clock of the tests is 08:00 GMT, so the silence ends at 09:00.
+    for (bundle, locale, until, resume, off) in [
+      (
+        TestBundles.english, "en_GB", "Notifications silenced until 09:00",
+        "Resume Notifications", "Turn Off Notifications"
+      ),
+      (
+        TestBundles.english, "en_US", "Notifications silenced until 9:00\u{202F}AM",
+        "Resume Notifications", "Turn Off Notifications"
+      ),
+      (
+        TestBundles.spanish, "es_ES", "Notificaciones silenciadas (fin: 9:00)",
+        "Reanudar notificaciones", "Desactivar notificaciones"
+      ),
+    ] {
+      let fixture = MenuFixture(
+        notificationsEnabled: true, bundle: bundle, locale: Locale(identifier: locale))
+      fixture.viewModel.perform(.silenceNotifications)
+      #expect(
+        notificationGroup(fixture) == [
+          MenuItem(title: until, intent: nil),
+          MenuItem(title: resume, intent: .resumeNotifications),
+          MenuItem(title: off, intent: .turnOffNotifications),
+        ])
+      fixture.viewModel.perform(.resumeNotifications)
+      #expect(fixture.notifications.situation == .on)
+      #expect(notificationGroup(fixture).first?.intent == .silenceNotifications)
+    }
   }
 }

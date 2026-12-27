@@ -40,14 +40,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let dialogs = TargetDialogs()
     let panelViewModel = PanelViewModel(
       service: refresher, guide: guide, neo: viewModel, dialogs: dialogs, effects: AppKitEffects())
-    panelController = PanelWindowController(viewModel: panelViewModel)
+    let keyboard = KeyboardReturn()
+    panelController = PanelWindowController(viewModel: panelViewModel, keyboard: keyboard)
     let shortcut = ShortcutViewModel(
       preferences: ShortcutSettings(), hotKey: PanelHotKey { panelViewModel.toggle() },
       dialog: ShortcutDialog(), panel: panelViewModel)
+    // Before NEO finishes launching, to receive the click that opened it (spec 007 research N3).
+    let notificationCenter = SystemNotifications(keyboard: keyboard)
+    notificationCenter.connect()
+    let notifications = NotificationsViewModel(
+      service: refresher, preferences: NotificationSettings(), center: notificationCenter,
+      panel: panelViewModel,
+      text: StatusText())
     let menuViewModel = MenuViewModel(
       service: refresher, preferences: settings,
       dialogs: PanelHidingDialogs(dialogs: dialogs, panel: panelViewModel),
-      effects: AppKitEffects(), panel: panelViewModel, shortcut: shortcut)
+      effects: AppKitEffects(), panel: panelViewModel, shortcut: shortcut,
+      notifications: notifications)
     let bubbleViewModel = BubbleViewModel(neo: viewModel, isPanelOpen: { panelViewModel.isOpen })
     bubbleController = BubbleWindowController(viewModel: bubbleViewModel)
     windowController = NotchWindowController(

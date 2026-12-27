@@ -41,6 +41,9 @@ This is in the source code but not in the v0.2.0 download:
   its commands ready to copy), *Features*, *Agents* and *Environment*. It is read-only.
 - **An optional global shortcut** to open the panel. Set it with **Set Panel Shortcut…** in NEO's menu. There is
   none at first, and it needs no permission.
+- **Notifications.** NEO can tell you when a feature starts waiting for your review. They are off until you choose **Turn On
+  Notifications** in its menu, which can also silence them for one hour. A click on one opens the panel with that
+  feature. They have no buttons, so nothing is approved from a notification.
 
 The panel works without the pointer, and with VoiceOver:
 
@@ -107,7 +110,8 @@ menu.
 
 NEO sends nothing over the network. The only exception is **Install or Update ai-dev…**, which opens a
 fixed page in your browser when you choose it. NEO keeps its settings in its own preferences: the
-project, the feature and the ai-dev path. It asks for no permissions.
+project, the feature and the ai-dev path. It asks for no permissions. The next version asks for one, macOS's
+notifications, and only when you turn them on.
 
 ## Build from source
 

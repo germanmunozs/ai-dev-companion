@@ -85,4 +85,19 @@ struct LocalizationCatalogTests {
       #expect(units["es"]?.value?.isEmpty == false, "\(key) [es]")
     }
   }
+
+  @Test("the notification keys of spec 007 exist in English and Spanish")
+  func notificationKeys() throws {
+    let catalog = try load()
+    for key in [
+      "notification.review", "notification.several", "notification.agentRunFailed",
+      "notification.agentRunFailed.body", "menu.turnOnNotifications",
+      "menu.turnOffNotifications", "menu.notificationsAsking", "menu.notificationsBlocked",
+      "menu.silenceNotifications", "menu.notificationsSilenced", "menu.resumeNotifications",
+    ] {
+      let units = try #require(catalog[key], "\(key) missing")
+      #expect(units["en"]?.value?.isEmpty == false, "\(key) [en]")
+      #expect(units["es"]?.value?.isEmpty == false, "\(key) [es]")
+    }
+  }
 }

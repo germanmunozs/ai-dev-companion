@@ -8,7 +8,7 @@ All notable changes to NEO are recorded here. The format follows
 
 ## [Unreleased]
 
-NEO now watches every feature of the project, and has a bubble and a panel.
+NEO now watches every feature of the project, has a bubble and a panel, and can notify you.
 
 ### Added
 
@@ -24,6 +24,13 @@ NEO now watches every feature of the project, and has a bubble and a panel.
 - **The panel works from the keyboard and with VoiceOver**, in English and Spanish.
 - **An optional global shortcut** that opens and closes the panel from any app. None is set at first: choose it
   with **Set Panel Shortcut…** in the menu. It needs no permission.
+- **Notifications** (ANP-23, spec 007). NEO can tell you when a feature starts waiting for your review. They are off at
+  first: choose **Turn On Notifications** in the menu, and macOS asks for its permission then.
+  - Only what starts waiting while NEO is open is notified, once. Several features at once make one notification.
+  - A click on it opens the panel with that feature, which becomes the chosen one. It has no buttons: nothing can be
+    approved from a notification.
+  - It leaves Notification Center when its features stop waiting.
+  - **Silence Notifications for 1 Hour** pauses them. What starts waiting meanwhile is not notified later.
 
 ### Changed
 

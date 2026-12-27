@@ -454,4 +454,37 @@ struct PanelRig {
       service: service, guide: guide, neo: neo, dialogs: dialogs, effects: effects, text: text)
     service.publish(project: PanelSample.project([("a", .planned)]))
   }
+
+  @Test("show opens on a tab, or changes the tab of an open panel (spec 007 FR-010)")
+  func show() {
+    let rig = PanelRig()
+    #expect(rig.panel.show(.features))
+    #expect(rig.panel.isOpen && rig.panel.tab == .features && !rig.guide.isShown)
+    #expect(rig.panel.openings == 1)
+    #expect(rig.panel.show(.now))
+    #expect(rig.panel.tab == .now && rig.guide.isShown)
+    #expect(rig.panel.openings == 1)
+    rig.panel.close()
+    #expect(rig.panel.show(.now))
+    #expect(rig.panel.openings == 2)
+  }
+
+  @Test("show does nothing with a dialog open or without a place on screen")
+  func showRefused() {
+    let rig = PanelRig()
+    rig.panel.beginDialog()
+    #expect(!rig.panel.show(.features))
+    #expect(!rig.panel.isOpen)
+    rig.panel.endDialog()
+    rig.panel.open()
+    rig.panel.beginDialog()
+    #expect(!rig.panel.show(.features))
+    #expect(rig.panel.tab == .now)
+    rig.panel.endDialog()
+    rig.panel.close()
+    rig.screens.current = []
+    rig.neo.refreshPlacement()
+    #expect(!rig.panel.show(.now))
+    #expect(!rig.panel.isOpen && rig.panel.openings == 1)
+  }
 }
