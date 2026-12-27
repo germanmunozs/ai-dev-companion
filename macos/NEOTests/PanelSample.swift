@@ -110,7 +110,23 @@ final class FakeGuide: GuideService {
 final class FakePanel: PanelCommands {
   private(set) var calls: [String] = []
 
+  /// False as if a dialog were open.
+  var canShow = true
+  private(set) var isOpen = false
+  private(set) var openings = 0
+
   func open() { calls.append("open") }
+
+  func show(_ tab: PanelTab) -> Bool {
+    calls.append("show \(tab)")
+    guard canShow else { return false }
+    if !isOpen { openings += 1 }
+    isOpen = true
+    return true
+  }
+
+  func close() { isOpen = false }
+
   func refreshGuide() { calls.append("refreshGuide") }
 }
 

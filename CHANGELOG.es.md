@@ -8,7 +8,7 @@ Aquí se registran todos los cambios importantes de NEO. El formato sigue
 
 ## [Sin publicar]
 
-NEO ahora observa todas las features del proyecto, y tiene una burbuja y un panel.
+NEO ahora observa todas las features del proyecto, tiene una burbuja y un panel, y puede avisarte.
 
 ### Añadido
 
@@ -25,6 +25,14 @@ NEO ahora observa todas las features del proyecto, y tiene una burbuja y un pane
 - **El panel se maneja con el teclado y con VoiceOver**, en inglés y en español.
 - **Un atajo global opcional** que abre y cierra el panel desde cualquier app. Al principio no hay ninguno:
   elígelo con **Fijar atajo del panel…** en el menú. No necesita permisos.
+- **Notificaciones** (ANP-23, spec 007). NEO puede avisarte cuando una feature empieza a esperar tu revisión. Al principio
+  están desactivadas: elige **Activar notificaciones** en el menú, y entonces macOS pide su permiso.
+  - Solo se avisa, una vez, de lo que empieza a esperar mientras NEO está abierto. Varias features a la vez dan un solo
+    aviso.
+  - Un clic en el aviso abre el panel con esa feature, que pasa a ser la elegida. No tiene botones: desde un aviso no se
+    puede aprobar nada.
+  - Desaparece del Centro de notificaciones cuando sus features dejan de esperar.
+  - **Silenciar notificaciones 1 hora** los pausa. De lo que empiece a esperar mientras tanto no se avisa después.
 
 ### Cambiado
 

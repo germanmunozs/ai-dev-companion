@@ -41,6 +41,7 @@ final class PanelViewModel: PanelCommands {
     (tab: PanelTab, snapshot: ObservationSnapshot, guide: GuideContent, rows: [PanelRow])?
 
   private(set) var isOpen = false
+  @ObservationIgnored private(set) var openings = 0
   /// One of NEO's dialogs is open: the panel hides, so the dialog is not under it (research P6).
   private(set) var isDialogOpen = false
   private(set) var tab = PanelTab.now
@@ -121,10 +122,22 @@ final class PanelViewModel: PanelCommands {
 
   /// Opens on Now. An open panel stays as it is.
   func open() {
-    guard !isOpen, !isDialogOpen, neo.placement != nil else { return }
-    tab = .now
+    if !isOpen { open(on: .now) }
+  }
+
+  /// A click on a notification (spec 007 FR-010).
+  func show(_ tab: PanelTab) -> Bool {
+    guard !isDialogOpen, neo.placement != nil else { return false }
+    if isOpen { select(tab) } else { open(on: tab) }
+    return true
+  }
+
+  private func open(on tab: PanelTab) {
+    guard !isDialogOpen, neo.placement != nil else { return }
+    self.tab = tab
     resetHighlight()
     isOpen = true
+    openings += 1
     // If NEO hides, the panel closes, and does not return on its own.
     placementLoop = observeChanges(
       self, read: { $0.neo.placement },

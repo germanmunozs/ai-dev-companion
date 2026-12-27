@@ -229,12 +229,16 @@ struct MenuFixture {
   let effects = FakeEffects()
   let panel = FakePanel()
   let shortcut = ShortcutRig()
+  let center = FakeNotificationCenter()
+  let clock = FakeClock()
+  let notifications: NotificationsViewModel
   let viewModel: MenuViewModel
 
   init(
     status: NEOStatus = .initial, projectPath: String? = nil, featureID: String? = nil,
     mode: UpdateMode = .off, inUse: AIDevInUse? = nil, manualAIDevPath: String? = nil,
-    bundle: Bundle = TestBundles.english
+    notificationsEnabled: Bool = false, bundle: Bundle = TestBundles.english,
+    locale: Locale = Locale(identifier: "en_GB")
   ) {
     preferences = FakePreferences(
       projectPath: projectPath, featureID: featureID, manualAIDevPath: manualAIDevPath)
@@ -242,9 +246,13 @@ struct MenuFixture {
     service.snapshot.status = status
     service.snapshot.mode = mode
     service.snapshot.inUse = inUse
+    notifications = NotificationsViewModel(
+      service: service, preferences: FakeNotificationPreferences(enabled: notificationsEnabled),
+      center: center, panel: panel, text: StatusText(bundle: bundle), now: { [clock] in clock.now })
     viewModel = MenuViewModel(
       service: service, preferences: preferences, dialogs: dialogs, effects: effects,
-      panel: panel, shortcut: shortcut.shortcut, text: StatusText(bundle: bundle))
+      panel: panel, shortcut: shortcut.shortcut, notifications: notifications,
+      text: StatusText(bundle: bundle, locale: locale, timeZone: .gmt))
   }
 
   var entries: [MenuEntry] { viewModel.entries }
@@ -257,4 +265,92 @@ struct MenuFixture {
   }
 
   var titles: [String] { items.map(\.title) }
+}
+
+/// Notification Center as the ViewModel sees it. It records the calls in order; `hold()` makes it answer
+/// late, until `release()`.
+@MainActor
+final class FakeNotificationCenter: NotificationCenterPort {
+  struct Sent: Equatable {
+    var title: String
+    var body: String
+    var subject: NotificationSubject
+  }
+
+  var current = NotificationPermission.allowed
+  /// What the user answers when macOS asks.
+  var answer = NotificationPermission.allowed
+  var onClick: ((NotificationSubject?) -> Bool)?
+  /// Everything sent, in order.
+  private(set) var sent: [Sent] = []
+  private(set) var calls: [String] = []
+  /// What Notification Center shows now.
+  var shown: [DeliveredNotification] = []
+  private var isHeld = false
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  func hold() { isHeld = true }
+
+  func release() {
+    isHeld = false
+    for continuation in waiting { continuation.resume() }
+    waiting = []
+  }
+
+  private func answerTime() async {
+    guard isHeld else { return }
+    await withCheckedContinuation { waiting.append($0) }
+  }
+
+  func permission() async -> NotificationPermission {
+    calls.append("permission")
+    await answerTime()
+    return current
+  }
+
+  func requestPermission() async -> NotificationPermission {
+    calls.append("request")
+    await answerTime()
+    current = answer
+    return current
+  }
+
+  func send(id: String, title: String, body: String, subject: NotificationSubject) async {
+    calls.append("send")
+    await answerTime()
+    sent.append(Sent(title: title, body: body, subject: subject))
+    shown.append(DeliveredNotification(id: id, subject: subject))
+  }
+
+  func delivered() async -> [DeliveredNotification] {
+    await answerTime()
+    return shown
+  }
+
+  func remove(ids: [String]) async {
+    calls.append("remove \(ids.count)")
+    await answerTime()
+    shown.removeAll { ids.contains($0.id) }
+  }
+}
+
+/// A clock the test moves.
+@MainActor
+final class FakeClock {
+  var now = Date(timeIntervalSince1970: 1_800_000_000)
+}
+
+final class FakeNotificationPreferences: NotificationPreferences, @unchecked Sendable {
+  private(set) var areNotificationsEnabled: Bool
+
+  private(set) var notificationsSilencedUntil: Date?
+
+  init(enabled: Bool, silencedUntil: Date? = nil) {
+    areNotificationsEnabled = enabled
+    notificationsSilencedUntil = silencedUntil
+  }
+
+  func setNotificationsSilencedUntil(_ date: Date?) { notificationsSilencedUntil = date }
+
+  func setNotificationsEnabled(_ enabled: Bool) { areNotificationsEnabled = enabled }
 }

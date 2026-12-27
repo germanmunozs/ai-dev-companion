@@ -21,6 +21,10 @@ enum MenuIntent: Equatable, CaseIterable {
   case refresh
   case chooseProject
   case chooseFeature
+  case turnOnNotifications
+  case turnOffNotifications
+  case silenceNotifications
+  case resumeNotifications
   case setShortcut
   case removeShortcut
   case setAIDevPath
@@ -56,12 +60,14 @@ final class MenuViewModel {
   @ObservationIgnored private let effects: any AppEffects
   @ObservationIgnored private let panel: any PanelCommands
   @ObservationIgnored private let shortcut: ShortcutViewModel
+  @ObservationIgnored private let notifications: NotificationsViewModel
   @ObservationIgnored private let text: StatusText
 
   init(
     service: any ObservationService, preferences: any ObservationPreferences,
     dialogs: any TargetDialogPresenting, effects: any AppEffects,
-    panel: any PanelCommands, shortcut: ShortcutViewModel, text: StatusText = StatusText()
+    panel: any PanelCommands, shortcut: ShortcutViewModel,
+    notifications: NotificationsViewModel, text: StatusText = StatusText()
   ) {
     self.service = service
     self.preferences = preferences
@@ -69,11 +75,18 @@ final class MenuViewModel {
     self.effects = effects
     self.panel = panel
     self.shortcut = shortcut
+    self.notifications = notifications
     self.text = text
   }
 
+  /// Call it before showing the menu.
+  func menuWillOpen() { notifications.menuWillOpen() }
+
+  /// What can change while the menu is open: macOS answers a moment after it opens.
+  var notificationSituation: NotificationsViewModel.Situation { notifications.situation }
+
   /// The menu, in v0.1.0's order, with "Open Panel" after the status and the panel's shortcut before
-  /// ai-dev's path (spec 006). Titles are plain strings: project text can never become markup (FR-020).
+  /// ai-dev's path (spec 006), and the notifications after the feature (spec 007). Titles are plain strings: project text can never become markup (FR-020).
   var entries: [MenuEntry] {
     let snapshot = service.snapshot
     var entries: [MenuEntry] = []
@@ -94,6 +107,19 @@ final class MenuViewModel {
       }
     add(projectLine)
     add(text.localized("menu.feature"), .chooseFeature)
+    entries.append(.separator)
+    switch notifications.situation {
+    case .off: add(text.localized("menu.turnOnNotifications"), .turnOnNotifications)
+    case .asking: add(text.localized("menu.notificationsAsking"))
+    case .blocked: add(text.localized("menu.notificationsBlocked"))
+    case .on: add(text.localized("menu.silenceNotifications"), .silenceNotifications)
+    case .silenced(let until):
+      add(text.notificationsSilenced(until: until))
+      add(text.localized("menu.resumeNotifications"), .resumeNotifications)
+    }
+    if notifications.isWanted {
+      add(text.localized("menu.turnOffNotifications"), .turnOffNotifications)
+    }
     entries.append(.separator)
     // Spec 002 FR-015: which ai-dev NEO uses and how it learns about changes now.
     add(text.aiDevLine(snapshot.inUse))
@@ -135,6 +161,14 @@ final class MenuViewModel {
       let target = preferences.target
       guard let featureID = dialogs.chooseFeature(current: target.featureID ?? "") else { return }
       service.updateTarget(projectPath: target.projectPath ?? "", featureID: featureID)
+    case .turnOnNotifications:
+      notifications.turnOn()
+    case .turnOffNotifications:
+      notifications.turnOff()
+    case .silenceNotifications:
+      notifications.silenceForOneHour()
+    case .resumeNotifications:
+      notifications.resume()
     case .setShortcut:
       shortcut.change()
     case .removeShortcut:

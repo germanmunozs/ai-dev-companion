@@ -58,6 +58,8 @@ breaks one of them is wrong even if tests pass.
    One exception, approved by the owner on 2026-12-21 ("Permitir esa API", spec 006): the public Carbon function
    `RegisterEventHotKey`, only for the panel's global shortcut and only in `Views/PanelHotKey.swift` (gate G8, A6).
 9. **Minimal permissions.** No microphone, screen recording, Accessibility (AX) or Automation permission.
+   The only permission NEO asks for is macOS's notifications, and only when the user turns them on in NEO's menu
+   (spec 007). A notification never has a button or a text field (gate G5).
    No network traffic except the future, user-approved update check (ANP-31).
 10. **Show ai-dev messages verbatim.** Do not translate, reword or "fix" text that ai-dev returns.
 
@@ -131,7 +133,7 @@ input until ANP-24. Do not invent new triggers: ask, and record the decision in 
 ```
 macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observation service, composition root
   └── NEOKit (local Swift package)
-        ├── NEOCore      pure domain: NEOState, priority map, state engine, layout. No I/O.
+        ├── NEOCore      pure domain: NEOState, priority map, state engine, layout, notification rules. No I/O.
         └── AIDevClient  binary locator, process runner (argv only), JSON decoding,
                          watch client (NDJSON, seq/resync, backoff), polling fallback
 ```
@@ -142,11 +144,12 @@ macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observati
   - **Model:** `NEOCore`, `AIDevClient`, and in the app the observation service (`StatusRefresher`, no
     presentation state; publishes a snapshot) and the preferences behind a protocol. No AppKit, no SwiftUI.
   - **ViewModel:** `@MainActor @Observable` classes in the app target (`NEOViewModel`, `MenuViewModel`,
-    `BubbleViewModel`, `PanelViewModel`, `ShortcutViewModel`)
+    `BubbleViewModel`, `PanelViewModel`, `ShortcutViewModel`, `NotificationsViewModel`)
     plus presentation helpers (`StatusText`). User actions are *intents* (methods). Never import AppKit or
     SwiftUI. A state-changing action's confirmation is decided here, never in a view (§3 rule 3).
   - **View:** SwiftUI views and the AppKit bridge (`NEOHostingView`, `NotchWindowController`,
-    `NotchPanel`, `BubbleWindowController`, `PanelWindow`, `PanelWindowController`, `PanelHotKey`, `StatusMenu`, `TargetDialogs`, `ScreenReader`). Render the ViewModel and send intents;
+    `NotchPanel`, `BubbleWindowController`, `PanelWindow`, `PanelWindowController`, `PanelHotKey`, `StatusMenu`, `TargetDialogs`, `ScreenReader`,
+    `SystemNotifications`, `KeyboardReturn`). Render the ViewModel and send intents;
     never import `AIDevClient`, never call a Model service.
   - **Composition root:** `NEOApp`/`AppDelegate` only create and connect objects; the one declared exception
     to the import rules.
@@ -156,6 +159,10 @@ macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observati
     (ANP-44) enforces the import rules.
 - **Swift 6 language mode, strict concurrency.** UI on `@MainActor`; process and watch clients are actors;
   events are delivered as `AsyncStream`. No `DispatchQueue` juggling in new code.
+- **Notifications** (spec 007): `ReviewWatch`, `AgentRunWatch`, `NotificationSubject` and `Silence` in `NEOCore` hold the
+  rules; `NotificationsViewModel` decides what is sent; `SystemNotifications` is the only adapter to macOS. A click
+  makes macOS activate NEO, so `KeyboardReturn` gives the keyboard back when the panel closes. `AgentRunWatch` has
+  no input until ANP-24.
 - **Window:** borderless, non-activating `NSPanel` above the menu bar, `collectionBehavior` including
   `.canJoinAllSpaces`, `.fullScreenAuxiliary`, `.stationary`. Notch geometry from public `NSScreen` APIs
   (`safeAreaInsets`, `auxiliaryTopLeftArea`, `auxiliaryTopRightArea`). NEO sits in a black wing to the
@@ -218,8 +225,9 @@ scripts/test-architecture-gate.sh
 - G8 enforces ADR-007's dependency rule (`specs/003-mvvm-architecture/contracts/architecture.md`):
   every app file is in `App/`, `Model/`, `ViewModels/` or `Views/`; Model and ViewModels import no
   AppKit, SwiftUI or Cocoa; views import no `AIDevClient` and name no Model service type; NEOCore
-  imports only Foundation; only `Views/PanelHotKey.swift` imports Carbon. `test-architecture-gate.sh` proves the checker on deliberate violations in a
-  temporary copy, then `check-architecture.sh` checks the real tree.
+  imports only Foundation; only `Views/PanelHotKey.swift` imports Carbon; only
+  `Views/SystemNotifications.swift` imports UserNotifications (A7). `test-architecture-gate.sh` proves the
+  checker on deliberate violations in a temporary copy, then `check-architecture.sh` checks the real tree.
 - Formatting/linting uses the toolchain's `swift format` (no SwiftLint, no SwiftFormat dependency).
 - Tests use **Swift Testing** (`import Testing`); XCTest only where Swift Testing cannot (UI tests).
 - Unit tests never spawn the real `ai-dev`; they read `fixtures/`. Integration tests use `fixtures/fake-ai-dev`.

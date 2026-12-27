@@ -102,9 +102,11 @@ struct PanelWindowTests {
     var onClickOutside: (() -> Void)?
   }
 
-  private func controller(_ rig: PanelRig, _ counts: Counts) -> PanelWindowController {
+  private func controller(
+    _ rig: PanelRig, _ counts: Counts, keyboard: KeyboardReturn = KeyboardReturn()
+  ) -> PanelWindowController {
     PanelWindowController(
-      viewModel: rig.panel,
+      viewModel: rig.panel, keyboard: keyboard,
       takeKeyboard: { window in
         counts.keyboard += 1
         window.orderFrontRegardless()
@@ -264,5 +266,164 @@ struct PanelWindowTests {
     AppKitEffects(pasteboard: pasteboard).copy("ai-dev doctor <b>")
     #expect(pasteboard.string(forType: .string) == "ai-dev doctor <b>")
     #expect(pasteboard.string(forType: .html) == nil)
+  }
+
+  // MARK: The keyboard after a click on a notification (spec 007 research N2)
+
+  /// The Mac around NEO; no test activates or hides an app.
+  @MainActor private final class Desktop {
+    var isNEOActive = false
+    /// The front app; nil when it is NEO.
+    var front: String? = "Editor"
+    var gone: Set<String> = []
+    var calls: [String] = []
+    /// Whether the time after a click outside the panel has passed.
+    var isClickOver = false
+    private let events = NotificationCenter()
+
+    var keyboard: KeyboardReturn {
+      KeyboardReturn(
+        isActive: { self.isNEOActive },
+        frontApp: {
+          guard let app = self.front else { return nil }
+          return {
+            guard !self.gone.contains(app) else { return false }
+            self.calls.append("activate \(app)")
+            return true
+          }
+        },
+        hide: { self.calls.append("hide") },
+        sleep: { _ in
+          while await !self.isClickOver { try await Task.sleep(for: .milliseconds(1)) }
+        }, events: events)
+    }
+
+    /// macOS makes NEO the active app after the click.
+    func activateNEO() {
+      isNEOActive = true
+      front = nil
+    }
+
+    func leaveNEO(for app: String) {
+      isNEOActive = false
+      front = app
+      events.post(name: NSApplication.didResignActiveNotification, object: nil)
+    }
+  }
+
+  @Test("after a click, closing the panel gives the keyboard back, once")
+  func keyboardBack() async {
+    let (rig, counts, desktop) = (PanelRig(), Counts(), Desktop())
+    let keyboard = desktop.keyboard
+    let controller = controller(rig, counts, keyboard: keyboard)
+    keyboard.notificationClicked()
+    _ = rig.panel.show(.now)
+    #expect(await eventually { controller.window.isVisible })
+    #expect(counts.keyboard == 1)
+    #expect(!controller.window.takesKeyboardAgain)
+    desktop.activateNEO()
+    // One of NEO's dialogs hides the panel for a moment: it is not a close.
+    rig.panel.beginDialog()
+    #expect(await eventually { !controller.window.isVisible })
+    rig.panel.endDialog()
+    #expect(await eventually { controller.window.isVisible })
+    #expect(desktop.calls.isEmpty)
+    #expect(!controller.window.takesKeyboardAgain)
+    rig.panel.close()
+    #expect(await eventually { desktop.calls == ["activate Editor"] })
+    // Opened in another way, nothing is given back.
+    rig.panel.open()
+    #expect(await eventually { controller.window.isVisible })
+    #expect(controller.window.takesKeyboardAgain)
+    rig.panel.close()
+    #expect(await eventually { !controller.window.isVisible })
+    #expect(desktop.calls == ["activate Editor"])
+  }
+
+  @Test("nothing is given back when the user went to another app, by a click or with ⌘Tab")
+  func keyboardAlreadyElsewhere() async {
+    for byClick in [true, false] {
+      let (rig, counts, desktop) = (PanelRig(), Counts(), Desktop())
+      let keyboard = desktop.keyboard
+      let controller = controller(rig, counts, keyboard: keyboard)
+      keyboard.notificationClicked()
+      _ = rig.panel.show(.now)
+      #expect(await eventually { controller.window.isVisible })
+      desktop.activateNEO()
+      // The click arrives before macOS activates the other app.
+      if byClick { counts.onClickOutside?() }
+      desktop.leaveNEO(for: "Browser")
+      if !byClick { rig.panel.close() }
+      #expect(await eventually { !controller.window.isVisible })
+      desktop.isClickOver = true
+      await keyboard.clickCheck?.value
+      #expect(desktop.calls.isEmpty, "\(byClick)")
+    }
+  }
+
+  @Test("a click that activates no app, as on the menu bar, gives the keyboard back")
+  func keyboardClickOnNoApp() async {
+    let (rig, counts, desktop) = (PanelRig(), Counts(), Desktop())
+    let keyboard = desktop.keyboard
+    let controller = controller(rig, counts, keyboard: keyboard)
+    keyboard.notificationClicked()
+    _ = rig.panel.show(.now)
+    #expect(await eventually { controller.window.isVisible })
+    desktop.activateNEO()
+    counts.onClickOutside?()
+    // First the panel closes: macOS may still be activating the app the click went to.
+    #expect(await eventually { !controller.hasContent })
+    #expect(desktop.calls.isEmpty)
+    desktop.isClickOver = true
+    await keyboard.clickCheck?.value
+    #expect(desktop.calls == ["activate Editor"])
+  }
+
+  @Test("after ⌘Tab to another app, the panel takes the keyboard again when a dialog ends")
+  func keyboardAfterLeaving() async {
+    let (rig, counts, desktop) = (PanelRig(), Counts(), Desktop())
+    let keyboard = desktop.keyboard
+    let controller = controller(rig, counts, keyboard: keyboard)
+    keyboard.notificationClicked()
+    _ = rig.panel.show(.now)
+    #expect(await eventually { controller.window.isVisible })
+    desktop.activateNEO()
+    desktop.leaveNEO(for: "Browser")
+    rig.panel.beginDialog()
+    #expect(await eventually { !controller.window.isVisible })
+    rig.panel.endDialog()
+    #expect(await eventually { controller.window.isVisible })
+    #expect(controller.window.takesKeyboardAgain)
+  }
+
+  @Test("with the previous app gone, or none known, NEO hides so that macOS chooses")
+  func keyboardFallback() async {
+    for isKnown in [true, false] {
+      let desktop = Desktop()
+      let keyboard = desktop.keyboard
+      if !isKnown { desktop.front = nil }
+      keyboard.notificationClicked()
+      desktop.activateNEO()
+      desktop.gone = ["Editor"]
+      keyboard.giveBack()
+      #expect(desktop.calls == ["hide"], "\(isKnown)")
+    }
+  }
+
+  @Test("a second click while NEO is in front still goes back to the first app")
+  func keyboardSecondClick() async {
+    let desktop = Desktop()
+    let keyboard = desktop.keyboard
+    keyboard.notificationClicked()
+    desktop.activateNEO()
+    // The click on the banner is a click outside the panel.
+    keyboard.clickedOutside()
+    let check = keyboard.clickCheck
+    keyboard.notificationClicked()
+    desktop.isClickOver = true
+    await check?.value
+    #expect(desktop.calls.isEmpty)
+    keyboard.giveBack()
+    #expect(desktop.calls == ["activate Editor"])
   }
 }

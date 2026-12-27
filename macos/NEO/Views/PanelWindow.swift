@@ -5,6 +5,9 @@ import AppKit
 final class PanelWindow: OverlayPanel {
   /// Receives the panel's keys before any view; returns whether it used them.
   var onKey: ((PanelKey) -> Bool)?
+  /// False when a click on a notification opened the panel: NEO is active then, and when that ends the
+  /// user has gone to another app (spec 007 research N2).
+  var takesKeyboardAgain = true
   private var waitsForDialogEnd = false
 
   override init() {
@@ -18,7 +21,7 @@ final class PanelWindow: OverlayPanel {
   /// moment, and macOS takes the keyboard away when that ends: then it is taken once more.
   func takeKeyboard() {
     makeKeyAndOrderFront(nil)
-    guard NSApplication.shared.isActive, !waitsForDialogEnd else { return }
+    guard takesKeyboardAgain, NSApplication.shared.isActive, !waitsForDialogEnd else { return }
     waitsForDialogEnd = true
     NotificationCenter.default.addObserver(
       self, selector: #selector(appResignedActive),

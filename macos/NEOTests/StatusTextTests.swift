@@ -298,4 +298,34 @@ struct StatusTextTests {
     #expect(english.full(status) == englishText)
     #expect(spanish.full(status) == spanishText)
   }
+
+  @Test("notifications, in English and Spanish (spec 007 contracts/ui-surface.md)")
+  func notifications() {
+    let one = NotificationSubject.reviews(project: "/p", features: ["004-login"])
+    #expect(
+      english.notification(one) == .init(title: "Waiting for your review", body: "004-login"))
+    #expect(spanish.notification(one) == .init(title: "Espera tu revisión", body: "004-login"))
+    let three = NotificationSubject.reviews(project: "/p", features: ["a", "b", "c"])
+    #expect(english.notification(three).body == "a and 2 more")
+    #expect(spanish.notification(three).body == "a y 2 más")
+    let run = NotificationSubject.agentRunFailed(project: "/p")
+    #expect(
+      english.notification(run)
+        == .init(title: "The agent run failed", body: "Open NEO to see the project"))
+    #expect(
+      spanish.notification(run)
+        == .init(title: "Falló la ejecución del agente", body: "Abre NEO para ver el proyecto"))
+  }
+
+  @Test("hostile and very long ids in a notification: plain, on one line, with what follows whole")
+  func hostileNotifications() {
+    let hostile = "%@ %n\u{202E}<b>x</b>\n[a](https://x.test)\0"
+    let text = english.notification(.reviews(project: "/p", features: [hostile, "b"]))
+    #expect(text.body == PlainText.singleLine(hostile) + " and 1 more")
+    #expect(!text.body.contains { $0.isNewline } && !text.body.contains("\u{202E}"))
+    let long = "start" + String(repeating: "x", count: 5000) + "end"
+    let cut = english.notification(.reviews(project: "/p", features: [long, "b", "c"])).body
+    #expect(cut.hasPrefix("start") && cut.hasSuffix("end and 2 more") && cut.contains("…"))
+    #expect(cut.count == StatusText.notificationIDLimit + " and 2 more".count)
+  }
 }

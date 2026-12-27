@@ -613,6 +613,60 @@
         }
       }
     },
+    "menu.notificationsAsking": {
+      "comment": "Menu line: macOS is asking the user whether NEO may show notifications.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for macOS's permission…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando el permiso de macOS…"
+          }
+        }
+      }
+    },
+    "menu.notificationsBlocked": {
+      "comment": "Menu line: the user wants notifications, but macOS does not allow them. Use the names of macOS's own settings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is blocking NEO's notifications. Allow them in System Settings → Notifications → NEO"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS bloquea las notificaciones de NEO. Permítelas en Ajustes del Sistema → Notificaciones → NEO"
+          }
+        }
+      }
+    },
+    "menu.notificationsSilenced": {
+      "comment": "Menu line: notifications are silenced. %@ = the time the silence ends, as the user's region writes it. It must read well with any hour.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications silenced until %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones silenciadas (fin: %@)"
+          }
+        }
+      }
+    },
     "menu.openPanel": {
       "comment": "Menu item: opens the panel.",
       "extractionState": "manual",
@@ -685,6 +739,24 @@
         }
       }
     },
+    "menu.resumeNotifications": {
+      "comment": "Menu item: end the silence now.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Notifications"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar notificaciones"
+          }
+        }
+      }
+    },
     "menu.setAIDevPath": {
       "comment": "Menu item: choose the ai-dev executable by hand.",
       "extractionState": "manual",
@@ -735,6 +807,60 @@
           "stringUnit": {
             "state": "translated",
             "value": "El atajo del panel no funciona: otra app lo usa"
+          }
+        }
+      }
+    },
+    "menu.silenceNotifications": {
+      "comment": "Menu item: silence NEO's notifications for one hour.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silence Notifications for 1 Hour"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar notificaciones 1 hora"
+          }
+        }
+      }
+    },
+    "menu.turnOffNotifications": {
+      "comment": "Menu item: turn NEO's notifications off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Off Notifications"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar notificaciones"
+          }
+        }
+      }
+    },
+    "menu.turnOnNotifications": {
+      "comment": "Menu item: turn NEO's notifications on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn On Notifications"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar notificaciones"
           }
         }
       }
@@ -897,6 +1023,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"
+          }
+        }
+      }
+    },
+    "notification.agentRunFailed": {
+      "comment": "Notification title: an agent run launched from NEO failed. Not sent before ANP-24.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent run failed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falló la ejecución del agente"
+          }
+        }
+      }
+    },
+    "notification.agentRunFailed.body": {
+      "comment": "Notification body for a failed agent run.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open NEO to see the project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEO para ver el proyecto"
+          }
+        }
+      }
+    },
+    "notification.review": {
+      "comment": "Notification title: one or more features wait for a human review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for your review"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espera tu revisión"
+          }
+        }
+      }
+    },
+    "notification.several": {
+      "comment": "Notification body when several features start waiting. %1$@ = the first one's id, verbatim, %2$@ = how many more.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@ more"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ y %2$@ más"
           }
         }
       }

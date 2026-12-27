@@ -9,6 +9,7 @@
 #   A4  Views/ names no Model service type
 #   A5  NEOKit/Sources/NEOCore/ imports only Foundation
 #   A6  only Views/PanelHotKey.swift imports Carbon (spec 006 research P9, CLAUDE.md rule 8)
+#   A7  only Views/SystemNotifications.swift imports UserNotifications (spec 007 research N9, CLAUDE.md rule 9)
 #
 # Usage: scripts/check-architecture.sh [ROOT]   (ROOT defaults to the repository)
 # Exit: 0 no violations, 1 at least one violation, 2 usage error or no ROOT/macos/NEO.
@@ -75,7 +76,7 @@ done
 
 # A3, A4: views reach the Model only through ViewModels.
 client_import="$(import_pattern 'AIDevClient')"
-model_types='(^|[^A-Za-z0-9_])(StatusRefresher|ObservationSettings|ObservationPreferences|LiveUpdater|LiveUpdating|ShortcutSettings|ShortcutPreferences|GuideReader)([^A-Za-z0-9_]|$)'
+model_types='(^|[^A-Za-z0-9_])(StatusRefresher|ObservationSettings|ObservationPreferences|LiveUpdater|LiveUpdating|ShortcutSettings|ShortcutPreferences|NotificationSettings|NotificationPreferences|GuideReader)([^A-Za-z0-9_]|$)'
 if [ -d "$app/Views" ]; then
 	while IFS= read -r file; do
 		while IFS=: read -r line _; do
@@ -107,6 +108,15 @@ while IFS= read -r file; do
 	while IFS=: read -r line _; do
 		report "$file" "$line" A6 "only Views/PanelHotKey.swift may import Carbon"
 	done < <(matches "$carbon_import" "$file")
+done < <(swift_files "$root/macos")
+
+# A7: one adapter talks to macOS's notifications, so one file asks for the permission.
+notifications_import="$(import_pattern 'UserNotifications')"
+while IFS= read -r file; do
+	[ "$file" = "$app/Views/SystemNotifications.swift" ] && continue
+	while IFS=: read -r line _; do
+		report "$file" "$line" A7 "only Views/SystemNotifications.swift may import UserNotifications"
+	done < <(matches "$notifications_import" "$file")
 done < <(swift_files "$root/macos")
 
 if [ "$violations" -ne 0 ]; then

@@ -63,11 +63,17 @@ final class NEOHostingView: NSHostingView<NEOFaceView> {
       })
   }
 
-  private func makeMenu() -> NSMenu? {
-    guard let menuViewModel else { return nil }
-    return StatusMenu.makeMenu(entries: menuViewModel.entries) { [weak menuViewModel] intent in
+  /// Builds the menu and calls `show`, which returns when the menu closes; false without a menu.
+  @discardableResult
+  private func withMenu(_ show: (NSMenu) -> Void) -> Bool {
+    guard let menuViewModel else { return false }
+    menuViewModel.menuWillOpen()
+    let open = OpenMenu(menuViewModel) { [weak menuViewModel] intent in
       menuViewModel?.perform(intent)
     }
+    show(open.menu)
+    open.close()
+    return true
   }
 
   /// A primary click opens or closes the panel; Control-click opens the menu.
@@ -87,18 +93,15 @@ final class NEOHostingView: NSHostingView<NEOFaceView> {
   }
 
   private func showMenu(for event: NSEvent) {
-    guard let menu = makeMenu() else { return }
-    NSMenu.popUpContextMenu(menu, with: event, for: self)
+    withMenu { NSMenu.popUpContextMenu($0, with: event, for: self) }
   }
 
   /// Opens the menu just below NEO, for VoiceOver; false without a menu.
   private func showMenuBelow() -> Bool {
-    guard let menu = makeMenu() else { return false }
     // The menu's top-left corner goes 4 pt below the view's bottom edge, which is maxY in a flipped
     // view (`NSHostingView` is flipped).
     let below = isFlipped ? bounds.maxY + 4 : bounds.minY - 4
-    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self)
-    return true
+    return withMenu { $0.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self) }
   }
 
   // MARK: Accessibility
