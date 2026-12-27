@@ -57,11 +57,11 @@ struct ProcessRunnerTests {
   func standardInput() async throws {
     let directory = try TestSupport.temporaryDirectory()
     defer { TestSupport.cleanUp(directory) }
-    let start = ContinuousClock.now
-    let result = await ProcessRunner().run(
+    // `cat` ends by itself only at end of file; waiting for input would give `timedOut`. So the result
+    // is the proof, and no elapsed time is needed (a busy CI runner took 4.4 s).
+    let result = await ProcessRunner(timeout: .seconds(20)).run(
       executable: URL(fileURLWithPath: "/bin/cat"), arguments: [], currentDirectory: directory)
     #expect(result == .completed(exitCode: 0, standardOutput: Data(), standardError: Data()))
-    #expect(ContinuousClock.now - start < .seconds(2))
   }
 
   @Test("the exit code and standard error are captured")
@@ -92,15 +92,16 @@ struct ProcessRunnerTests {
       environment: TestSupport.fakeEnvironment(argvLog: log, delay: "30"))
     let elapsed = ContinuousClock.now - start
     #expect(result == .timedOut)
-    // 0.5 s timeout + SIGTERM ends sh at once + at most 1 s draining the pipes the orphaned
-    // `sleep` still holds: about 1.5 s, far from the fake's 30 s.
-    #expect(elapsed < .seconds(4), "took \(elapsed)")
+    // SIGTERM ends the fake and its `sleep` right after the 0.5 s timeout (5.8 s on a busy CI runner).
+    // A runner that waited for the fake would need at least its 30 s, so 20 s tells them apart.
+    #expect(elapsed < .seconds(20), "took \(elapsed)")
     #expect(await runner.lastProcessIdentifier.map { kill($0, 0) != 0 } == true)
   }
 
   /// Waits until `runner` reports a started process and returns its identifier.
   private func startedProcess(_ runner: ProcessRunner) async -> pid_t? {
-    for _ in 0..<500 {
+    let deadline = ContinuousClock.now + .seconds(20)
+    while ContinuousClock.now < deadline {
       if let pid = await runner.lastProcessIdentifier { return pid }
       try? await Task.sleep(for: .milliseconds(2))
     }
@@ -111,18 +112,26 @@ struct ProcessRunnerTests {
   func killAfterGrace() async throws {
     let directory = try TestSupport.temporaryDirectory()
     defer { TestSupport.cleanUp(directory) }
-    let runner = ProcessRunner(timeout: .milliseconds(300), killGrace: .milliseconds(300))
+    // The timeout gives the helper time to set its SIGTERM trap, also on a busy CI runner.
+    let runner = ProcessRunner(timeout: .seconds(3), killGrace: .milliseconds(300))
     let start = ContinuousClock.now
     let run = Task {
       await runner.run(
-        executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
-        currentDirectory: directory)
+        executable: TestSupport.ignoreTerm, arguments: [], currentDirectory: directory)
     }
-    // A stopped process keeps SIGTERM pending; only SIGKILL ends it.
     let pid = try #require(await startedProcess(runner))
-    #expect(kill(pid, SIGSTOP) == 0)
+    // Without the runner's SIGKILL the child would never end. The watchdog ends it past the limit
+    // below, so the test fails instead of hanging.
+    let watchdog = Task {
+      try await Task.sleep(for: .seconds(20))
+      kill(pid, SIGKILL)
+    }
     #expect(await run.value == .timedOut)
-    #expect(ContinuousClock.now - start < .seconds(4))
+    watchdog.cancel()
+    let elapsed = ContinuousClock.now - start
+    // SIGTERM at the timeout did not end it; SIGKILL came one grace period later.
+    #expect(elapsed >= .milliseconds(3300), "ended by SIGTERM after \(elapsed)")
+    #expect(elapsed < .seconds(20), "took \(elapsed)")
     #expect(kill(pid, 0) != 0)
   }
 
