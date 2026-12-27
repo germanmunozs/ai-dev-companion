@@ -50,7 +50,7 @@ struct StreamingProcessTests {
 
   /// Waits up to `limit` for `condition`.
   private func eventually(
-    within limit: Duration = .seconds(5), _ condition: () -> Bool
+    within limit: Duration = .seconds(20), _ condition: () -> Bool
   ) async -> Bool {
     let deadline = ContinuousClock.now + limit
     while ContinuousClock.now < deadline {
@@ -103,9 +103,14 @@ struct StreamingProcessTests {
       await process.start(
         executable: URL(fileURLWithPath: "/bin/cat"), arguments: [],
         currentDirectory: setup.workingDirectory, environment: nil))
-    let start = ContinuousClock.now
+    // `cat` exits 0 only at end of file. If it waited for input, the watchdog would end it with
+    // SIGTERM, which is another exit code; no elapsed time is needed.
+    let watchdog = Task {
+      try await Task.sleep(for: .seconds(20))
+      await process.stop()
+    }
     #expect(await collect(stream) == [.exited(0)])
-    #expect(ContinuousClock.now - start < .seconds(5))
+    watchdog.cancel()
   }
 
   @Test("a line over the cap gives lineTooLong, then the exit; no partial line is delivered")
@@ -182,6 +187,12 @@ struct StreamingProcessTests {
     let pid = try #require(await process.processIdentifier)
     var events: [StreamEvent] = []
     let start = ContinuousClock.now
+    // Without NEO's SIGKILL the child would never end. The watchdog ends it past the limit below, so the
+    // test fails instead of hanging.
+    let watchdog = Task {
+      try await Task.sleep(for: .seconds(20))
+      kill(pid, SIGKILL)
+    }
     var stoppedAt: ContinuousClock.Instant?
     for await event in stream {
       events.append(event)
@@ -191,11 +202,12 @@ struct StreamingProcessTests {
         await process.stop()
       }
     }
+    watchdog.cancel()
     #expect(events.first == .line(Data("ignoring SIGTERM".utf8)))
     #expect(events.last == .exited(128 + SIGKILL))
     let stopped = try #require(stoppedAt)
     #expect(ContinuousClock.now - stopped >= .milliseconds(250))
-    #expect(ContinuousClock.now - start < .seconds(10))
+    #expect(ContinuousClock.now - start < .seconds(20))
     #expect(await eventually { !isRunning(pid) })
   }
 
@@ -232,7 +244,7 @@ struct StreamingProcessTests {
     let start = ContinuousClock.now
     // Only so a broken stream cannot hang the test; the lines come within about 1 s.
     let watchdog = Task {
-      try? await Task.sleep(for: .seconds(15))
+      try? await Task.sleep(for: .seconds(30))
       await process.stop()
     }
     var lines: [StreamEvent] = []
@@ -248,7 +260,7 @@ struct StreamingProcessTests {
     watchdog.cancel()
     #expect(Array(lines.prefix(4)) == (try expectedLines(source)))
     let arrival = try #require(allLinesAt)
-    #expect(arrival < .seconds(10), "the lines came only after the watchdog stopped the child")
+    #expect(arrival < .seconds(20), "the lines came only after the watchdog stopped the child")
   }
 
   @Test("stop() before start() makes start return nil and spawn no child (G9 finding 1 race)")

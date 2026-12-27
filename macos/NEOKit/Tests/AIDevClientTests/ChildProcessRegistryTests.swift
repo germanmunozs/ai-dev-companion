@@ -9,7 +9,7 @@ struct ChildProcessRegistryTests {
   private func isRunning(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 }
 
   private func eventually(
-    within limit: Duration = .seconds(5), _ condition: () -> Bool
+    within limit: Duration = .seconds(20), _ condition: () -> Bool
   ) async -> Bool {
     let deadline = ContinuousClock.now + limit
     while ContinuousClock.now < deadline {
@@ -58,7 +58,8 @@ struct ChildProcessRegistryTests {
     registry.terminateAll()
     // It only signals and does not wait; 500 ms leaves room for a busy CI runner to preempt it.
     #expect(ContinuousClock.now - start < .milliseconds(500))
-    #expect(await eventually(within: .seconds(2)) { !isRunning(firstPID) && !isRunning(secondPID) })
+    // A held fake never exits by itself, so the wait only has to outlast a busy CI runner.
+    #expect(await eventually { !isRunning(firstPID) && !isRunning(secondPID) })
     #expect(await eventually { registry.identifiers.isEmpty })
     _ = (first, second, firstLines, secondLines)
   }
@@ -110,14 +111,15 @@ struct ChildProcessRegistryTests {
     let run = Task {
       await runner.run(
         executable: TestSupport.fake, arguments: ["version", "--format", "json"],
-        currentDirectory: directory, environment: TestSupport.fakeEnvironment(delay: "8"))
+        currentDirectory: directory, environment: TestSupport.fakeEnvironment(delay: "30"))
     }
     #expect(await eventually { registry.identifiers.count == 1 })
     let pid = try #require(registry.identifiers.first)
     let start = ContinuousClock.now
     registry.terminateAll()
     _ = await run.value
-    #expect(ContinuousClock.now - start < .seconds(5))
+    // At most about 1 s, draining the pipes an orphaned `sleep` may hold; waiting for it takes 30 s.
+    #expect(ContinuousClock.now - start < .seconds(20))
     #expect(!isRunning(pid))
     #expect(registry.identifiers.isEmpty)
   }

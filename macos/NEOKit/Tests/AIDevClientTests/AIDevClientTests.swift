@@ -34,7 +34,7 @@ struct AIDevClientTests {
       delay: String? = nil, outputLimit: Int = 1024 * 1024
     ) -> AIDevClient {
       AIDevClient(
-        runner: ProcessRunner(timeout: .seconds(2), outputLimit: outputLimit),
+        runner: ProcessRunner(timeout: .seconds(20), outputLimit: outputLimit),
         locator: AIDevLocator(searchPath: bin.path, homeDirectory: root.path, fixedDirectories: []),
         environment: TestSupport.fakeEnvironment(
           versionCase: versionCase, argvLog: log, delay: delay, projectOnceCase: once))
@@ -101,11 +101,12 @@ struct AIDevClientTests {
   func processFailures() async throws {
     let setup = try Setup()
     defer { TestSupport.cleanUp(setup.root) }
+    // The timeout leaves the version read room on a busy CI runner; the delay is far beyond it.
     let slow = AIDevClient(
-      runner: ProcessRunner(timeout: .seconds(1)),
+      runner: ProcessRunner(timeout: .seconds(3)),
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
-      environment: TestSupport.fakeEnvironment(onceDelay: "5"))
+      environment: TestSupport.fakeEnvironment(onceDelay: "30"))
     #expect(await slow.observe(setup.target("f")) == .projectFailed(.timedOut))
     #expect(
       await setup.client(outputLimit: 4096).observe(setup.target("f"))
@@ -241,7 +242,7 @@ struct AIDevClientTests {
   // MARK: guide (spec 006 research P5)
 
   private func guideClient(
-    _ setup: Setup, _ guideCase: URL, delay: String? = nil, timeout: Duration = .seconds(2)
+    _ setup: Setup, _ guideCase: URL, delay: String? = nil, timeout: Duration = .seconds(20)
   ) -> AIDevClient {
     AIDevClient(
       runner: ProcessRunner(timeout: timeout),
@@ -307,7 +308,7 @@ struct AIDevClientTests {
         == .failed(.unreadable))
     let tasked = TestSupport.guideCases.appending(path: "tasked")
     #expect(
-      await guideClient(setup, tasked, delay: "5", timeout: .seconds(1))
+      await guideClient(setup, tasked, delay: "30", timeout: .seconds(3))
         .guide(project: project, featureID: "tasked") == .failed(.timedOut))
     try FileManager.default.removeItem(at: setup.installed)
     #expect(
@@ -320,7 +321,7 @@ struct AIDevClientTests {
   private func client(_ setup: Setup, watchHelpCase: URL = TestSupport.watchHelpCase) -> AIDevClient
   {
     AIDevClient(
-      runner: ProcessRunner(timeout: .seconds(2)),
+      runner: ProcessRunner(timeout: .seconds(20)),
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(argvLog: setup.log, watchHelpCase: watchHelpCase))
@@ -394,7 +395,7 @@ struct AIDevClientTests {
       await client.prepareLive(projectPath: setup.root.appending(path: "missing").path)
         == .notReady)
     let tooOld = AIDevClient(
-      runner: ProcessRunner(timeout: .seconds(2)),
+      runner: ProcessRunner(timeout: .seconds(20)),
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(
@@ -502,7 +503,7 @@ struct AIDevClientTests {
     try Data().write(to: helpCase.appending(path: "stderr"))
     try Data("0\n".utf8).write(to: helpCase.appending(path: "exit"))
     let client = AIDevClient(
-      runner: ProcessRunner(timeout: .seconds(2), outputLimit: 4096),
+      runner: ProcessRunner(timeout: .seconds(20), outputLimit: 4096),
       locator: AIDevLocator(
         searchPath: setup.bin.path, homeDirectory: setup.root.path, fixedDirectories: []),
       environment: TestSupport.fakeEnvironment(argvLog: setup.log, watchHelpCase: helpCase))

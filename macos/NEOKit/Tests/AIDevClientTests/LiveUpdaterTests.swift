@@ -65,7 +65,7 @@ struct LiveUpdaterTests {
         stall: .seconds(30), killGrace: .milliseconds(500))
     ) -> (updater: LiveUpdater, client: AIDevClient) {
       let client = AIDevClient(
-        runner: ProcessRunner(timeout: .seconds(5), registry: registry),
+        runner: ProcessRunner(timeout: .seconds(20), registry: registry),
         locator: AIDevLocator(searchPath: bin.path, homeDirectory: root.path, fixedDirectories: []),
         environment: TestSupport.fakeEnvironment(
           versionCase: versionCase, argvLog: log, watchHelpCase: watchHelpCase,
@@ -129,7 +129,9 @@ struct LiveUpdaterTests {
     }
   }
 
-  /// Collects updates, with the time each arrived, until `count` arrived or `limit` passed.
+  /// Collects updates, with the time each arrived, until `count` arrived or `limit` passed. A wait ends
+  /// as soon as its updates arrive; the limit only ends a broken test, so it leaves room for a busy CI
+  /// runner.
   /// `updates` and `timed` hold only the states of each observation; `raw` holds all of it.
   private final class Collector: @unchecked Sendable {
     private let lock = NSLock()
@@ -154,7 +156,7 @@ struct LiveUpdaterTests {
       lock.withLock { items.map { (LiveUpdaterTests.stateOnly($0.update), $0.at) } }
     }
 
-    func wait(for count: Int, within limit: Duration = .seconds(10)) async -> [LiveUpdate] {
+    func wait(for count: Int, within limit: Duration = .seconds(30)) async -> [LiveUpdate] {
       let deadline = ContinuousClock.now + limit
       while ContinuousClock.now < deadline, updates.count < count {
         try? await Task.sleep(for: .milliseconds(20))
@@ -163,7 +165,7 @@ struct LiveUpdaterTests {
     }
 
     func wait(
-      within limit: Duration = .seconds(10), until condition: ([LiveUpdate]) -> Bool
+      within limit: Duration = .seconds(30), until condition: ([LiveUpdate]) -> Bool
     ) async -> [LiveUpdate] {
       let deadline = ContinuousClock.now + limit
       while ContinuousClock.now < deadline, !condition(updates) {
@@ -386,8 +388,11 @@ struct LiveUpdaterTests {
     let pids = harness.registry.identifiers
     #expect(pids.count == 1)
     await updater.stop()
-    let deadline = ContinuousClock.now + .seconds(3)
-    while ContinuousClock.now < deadline, pids.contains(where: isRunning) {
+    let deadline = ContinuousClock.now + .seconds(20)
+    // The child leaves the registry just after it is gone, so wait for both.
+    while ContinuousClock.now < deadline,
+      pids.contains(where: isRunning) || !harness.registry.identifiers.isEmpty
+    {
       try? await Task.sleep(for: .milliseconds(20))
     }
     #expect(!pids.contains(where: isRunning))
@@ -489,7 +494,7 @@ struct LiveUpdaterTests {
     let collector = Collector(updater.updates)
     let begun = ContinuousClock.now
     await updater.setProject(harness.project.path)
-    let updates = await collector.wait(within: .seconds(10)) {
+    let updates = await collector.wait {
       $0.filter { self.isRestarting($0) }.count >= 3
         && $0.filter { $0 == .mode(.starting) }.count >= 4
     }
@@ -604,7 +609,8 @@ struct LiveUpdaterTests {
     let harness = try Harness()
     defer { harness.cleanUp() }
     try harness.stageReal("snapshot-implemented")
-    let updater = harness.updater(hold: true, timing: Self.failureTiming(stall: .milliseconds(400)))
+    // Long enough for the fake to print its snapshot first, also on a busy CI runner.
+    let updater = harness.updater(hold: true, timing: Self.failureTiming(stall: .seconds(2)))
     let collector = Collector(updater.updates)
     let begun = ContinuousClock.now
     await updater.setProject(harness.project.path)
@@ -614,10 +620,11 @@ struct LiveUpdaterTests {
     let live = collector.timed.first { $0.update == .mode(.live) }?.at
     let failed = collector.timed.first { isRestarting($0.update) }?.at
     if let live, let failed {
-      // The stall timer starts after `begun`, so its restart cannot arrive sooner than 400 ms after
+      // The stall timer starts after `begun`, so its restart cannot arrive sooner than 2 s after
       // it, however late the collector receives `live`.
-      #expect(failed - begun >= .milliseconds(400))
-      #expect(failed - live < .seconds(3))
+      #expect(failed - begun >= .seconds(2))
+      // Far below the default stall time of 45 s, which would mean the injected one was ignored.
+      #expect(failed - live < .seconds(20))
     } else {
       Issue.record("no live or no restart: \(updates)")
     }
@@ -646,7 +653,7 @@ struct LiveUpdaterTests {
     let updater = harness.updater(lineDelay: "0.3", hold: true, timing: Self.failureTiming())
     let collector = Collector(updater.updates)
     await updater.setProject(harness.project.path)
-    let updates = await collector.wait(within: .seconds(5)) {
+    let updates = await collector.wait {
       $0.contains { self.isRestarting($0) }
     }
     await updater.stop()
@@ -680,7 +687,7 @@ struct LiveUpdaterTests {
           report("implemented", .stateReported(.tasked)),
           report("implemented", .stateReported(.implemented)),
         ]
-      _ = await collector.wait(within: .seconds(5)) {
+      _ = await collector.wait {
         $0.filter { if case .observation = $0 { true } else { false } }.count >= expected.count
       }
       try? await Task.sleep(for: .milliseconds(300))
