@@ -214,3 +214,14 @@ and heard ("Sí, todo así").
   01:46:06. NEO was opened again at 00:51:58, in English, with the same end, 01:43, which the menu said before and after.
   Another feature started waiting at 01:45:35, after the end, and was notified 31 s later (polling). The five were not
   notified then. This meets SC-004.
+
+## T040: pull request and Jira (2026-12-27)
+
+- PR https://github.com/germanmunozs/ai-dev-companion/pull/21 into `dev`, one commit (`9c3bc97`). CI passed, also on `dev` after
+  the owner merged it the same day (`931d571`).
+- **ANP-23** has the evidence (comment 10077). At the owner's request ("Sí, hazlo") its Linux part is now ANP-48, in
+  Sprint 10. ANP-23 keeps the macOS part, says that ANP-24 connects the notification of failed runs, and is Done
+  (comment 10079).
+- **ANP-24**: a comment says what is ready and what is left there (comment 10078).
+- **Sprint 6** is closed: its two tickets, ANP-22 and ANP-23, are Done. It had not started, so it was started and closed
+  the same day.

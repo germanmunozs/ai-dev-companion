@@ -222,7 +222,7 @@ what was observed.
 - [X] T037 ⚠️ OWNER Check the rest of M34, M35, M37 (one hour) and M39, and record them.
 - [X] T038 Measure idle use (SC-008) as quickstart.md §4 says and record it.
 - [X] T039 Check SC-001 to SC-008 and FR-001 to FR-021 against `specs/007-notifications/evidence.md`.
-- [ ] T040 ⚠️ OWNER With the owner's go-ahead: commit, push `feature/007-notifications` and open a pull request into `dev`. After
+- [X] T040 ⚠️ OWNER With the owner's go-ahead: commit, push `feature/007-notifications` and open a pull request into `dev`. After
   the merge, comment on ANP-23. Its Linux part needs a ticket of its own, which the owner decides, before it is Done.
   Then close Sprint 6 if all its tickets are Done, telling the owner. Comment on ANP-24 that the failed-run rule is
   ready to be connected.
