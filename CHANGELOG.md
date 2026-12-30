@@ -8,14 +8,14 @@ All notable changes to NEO are recorded here. The format follows
 
 ## [Unreleased]
 
-NEO now watches every feature of the project, has a bubble and a panel, and can notify you.
+NEO now watches every feature of the project, has a bubble and a panel, can notify you, and lets you approve
+or abandon a feature.
 
 ### Added
 
 - **A bubble** (ANP-22, spec 006). Resting the pointer on NEO shows one line that says which feature needs
   you and why. It takes neither the keyboard nor clicks.
-- **A panel with four tabs** (ANP-22, spec 006). A click on NEO, or **Open Panel** in its menu, opens it. It is
-  read-only: nothing in it changes your project.
+- **A panel with four tabs** (ANP-22, spec 006). A click on NEO, or **Open Panel** in its menu, opens it.
   - **Now** shows what `ai-dev workflow guide` says about the chosen feature: its state, the next activity, the
     agent for it, the missing artifacts and the commands, which you can copy.
   - **Features** lists every feature with its state and next step. Choosing one makes it the chosen feature.
@@ -31,6 +31,16 @@ NEO now watches every feature of the project, has a bubble and a panel, and can 
     approved from a notification.
   - It leaves Notification Center when its features stop waiting.
   - **Silence Notifications for 1 Hour** pauses them. What starts waiting meanwhile is not notified later.
+- **Approve and abandon from the panel** (ANP-25, spec 008). The *Now* tab has **Approve…** for the chosen feature's next
+  step, and **Abandon…**.
+  - A dialog shows the project, the states and the exact `ai-dev` command. Nothing runs until you choose **Confirm** or
+    press ⌘Return; Return alone does not confirm. Abandoning needs a reason and cannot be undone.
+  - If the feature's state changes while the dialog is open, it can no longer be confirmed.
+  - The result says *Applied* or *Not applied* only when ai-dev's answer proves it; otherwise, *Result unknown*. The
+    feature's state is always read again.
+  - Neither is available from notifications, the global shortcut or the menu.
+- **The approver** (ANP-26, spec 008). NEO proposes git's `user.email` for the project, and **Approver…** in the menu saves
+  another one or goes back to git's. It is a name written in the project, not a verified identity.
 
 ### Changed
 

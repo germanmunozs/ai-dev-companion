@@ -7,7 +7,8 @@ feature in a project driven by the [ai-dev](https://github.com/germanmunozs/ai-d
 without a notch it appears as a black pill at the top center of the screen.
 
 NEO is a **client** of ai-dev: every piece of information comes from `ai-dev … --format json`. NEO never
-reads or writes ai-dev's files and never changes a feature's state.
+reads or writes ai-dev's files, and v0.2.0 never changes a feature's state. The next version can, through ai-dev, and only
+when you confirm it.
 
 ## What v0.2.0 does
 
@@ -38,7 +39,13 @@ This is in the source code but not in the v0.2.0 download:
   waits for your review while you work on another.
 - **A bubble.** Rest the pointer on NEO to read which feature needs you and why.
 - **A panel.** Click NEO to open it. It has four tabs: *Now* (what ai-dev recommends for the chosen feature, with
-  its commands ready to copy), *Features*, *Agents* and *Environment*. It is read-only.
+  its commands ready to copy), *Features*, *Agents* and *Environment*.
+- **Approve or abandon from the panel.** The *Now* tab has **Approve…** for the chosen feature's next step, and
+  **Abandon…**, which cannot be undone. Each opens a dialog with the exact `ai-dev` command, and nothing runs until you
+  choose **Confirm** (⌘Return). NEO then shows what ai-dev answered; if the answer is not clear, it says that the result is
+  unknown.
+- **The approver is yours to set.** NEO proposes git's `user.email` for the project. You can type another in the dialog, or
+  with **Approver…** in NEO's menu. ai-dev writes it, and your reason, in the project. It does not verify who you are.
 - **An optional global shortcut** to open the panel. Set it with **Set Panel Shortcut…** in NEO's menu. There is
   none at first, and it needs no permission.
 - **Notifications.** NEO can tell you when a feature starts waiting for your review. They are off until you choose **Turn On
@@ -110,8 +117,8 @@ menu.
 
 NEO sends nothing over the network. The only exception is **Install or Update ai-dev…**, which opens a
 fixed page in your browser when you choose it. NEO keeps its settings in its own preferences: the
-project, the feature and the ai-dev path. It asks for no permissions. The next version asks for one, macOS's
-notifications, and only when you turn them on.
+project, the feature and the ai-dev path. It asks for no permissions. The next version also keeps the approver you save
+for each project, and asks for one permission, macOS's notifications, only when you turn them on.
 
 ## Build from source
 

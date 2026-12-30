@@ -1,0 +1,29 @@
+#!/bin/sh
+# Fake git for NEO's tests of the approver (spec 008 research H7). It answers only NEO's one reading.
+#   FAKE_GIT_LOG     file that gets the arguments, one per line, then the folder and every GIT_ variable
+#   FAKE_GIT_DELAY   seconds to wait before answering
+#   FAKE_GIT_OUTPUT  file with the exact bytes to answer; none when it is not set
+#   FAKE_GIT_EXIT    exit code, 0 when it is not set
+
+if [ -n "${FAKE_GIT_LOG:-}" ]; then
+	{
+		for arg in "$@"; do printf 'arg:%s\n' "$arg"; done
+		printf 'folder:%s\n' "$(pwd -P)"
+		env | grep '^GIT_'
+	} >>"$FAKE_GIT_LOG"
+fi
+
+if [ "$#" -ne 4 ] || [ "$1 $2 $3 $4" != "config --null --get user.email" ]; then
+	echo "fake git: unexpected arguments" >&2
+	exit 129
+fi
+
+if [ -n "${FAKE_GIT_DELAY:-}" ]; then
+	sleep "$FAKE_GIT_DELAY" &
+	waiting=$!
+	trap 'kill "$waiting"; exit 143' TERM
+	wait "$waiting"
+fi
+
+[ -z "${FAKE_GIT_OUTPUT:-}" ] || cat "$FAKE_GIT_OUTPUT"
+exit "${FAKE_GIT_EXIT:-0}"

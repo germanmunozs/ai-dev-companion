@@ -47,8 +47,9 @@ final class StatusRefresher {
   /// The last published observation, re-run by the moment wake and by a new chosen feature; nil after a
   /// change of project.
   @ObservationIgnored private var lastObservation: ObservationResult?
-  /// The last recorded approval in the current project; cleared when the project changes.
-  @ObservationIgnored private var approval: RecordedApproval?
+  /// The last recorded approval in the current project, whichever way NEO learned of it; cleared when the
+  /// project changes.
+  @ObservationIgnored private var approvals = ApprovalLog()
   /// The single wake for the end of an active moment (FR-011).
   @ObservationIgnored private var momentWake: Task<Void, Never>?
 
@@ -169,7 +170,7 @@ final class StatusRefresher {
     }
     snapshot = next
     if target.chosenProject != previous.chosenProject {
-      approval = nil
+      approvals.reset()
       lastObservation = nil
       if let live {
         Task { await live.setProject(target.chosenProject) }
@@ -194,7 +195,24 @@ final class StatusRefresher {
     }
   }
 
-  /// Waits until no poll runs or is pending (for tests).
+  /// An approval ai-dev recorded, from live updates or from a command NEO ran (spec 008 research H6): of any
+  /// feature of the current project (spec 006 FR-004). The next observation publishes it (spec 004 research
+  /// E8).
+  func recordApproval(of feature: String, project: String) {
+    guard project == settings.target.chosenProject else {
+      Log.app.info("Recorded approval of another project ignored")
+      return
+    }
+    approvals.record(feature, at: now())
+  }
+
+  /// One complete reading that starts after this call, also if one is running (spec 008 research H5).
+  func readAgain() async {
+    requestRefresh()
+    await waitUntilIdle()
+  }
+
+  /// Waits until no poll runs or is pending.
   func waitUntilIdle() async {
     while let running {
       await running.value
@@ -213,13 +231,7 @@ final class StatusRefresher {
       liveObservations += 1
       evaluate(observation)
     case .recordedApproval(let feature, let project):
-      // Of any feature of the current project (spec 006 FR-004). The observation that follows
-      // publishes it (spec 004 research E8).
-      guard project == settings.target.chosenProject else {
-        Log.app.info("Recorded approval of another project ignored")
-        return
-      }
-      approval = RecordedApproval(feature: feature, at: now())
+      recordApproval(of: feature, project: project)
     case .mode(let newMode):
       Log.app.info("Update mode \(String(describing: newMode), privacy: .private)")
       let leftLive = snapshot.mode == .live && newMode != .live
@@ -321,7 +333,8 @@ final class StatusRefresher {
   /// until ANP-24 (spec 004 FR-008). Internal for tests.
   func engineInputs(for observation: ObservationResult) -> EngineInputs {
     EngineInputs(
-      observation: observation, chosenFeature: settings.target.chosenFeature, approval: approval,
+      observation: observation, chosenFeature: settings.target.chosenFeature,
+      approval: approvals.last,
       agentRun: .none, now: now())
   }
 

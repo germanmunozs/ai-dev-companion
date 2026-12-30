@@ -57,7 +57,10 @@ final class NotificationsViewModel {
     isWanted = preferences.areNotificationsEnabled
     silencedUntil = preferences.notificationsSilencedUntil
     projectPath = service.snapshot.target.projectPath
-    center.onClick = { [weak self] in self?.clicked($0) ?? false }
+    center.onClick = { [weak self] subject in
+      guard let self else { return false }
+      return clicked(subject) || self.panel.isDialogOpen
+    }
     forgetEndedSilence()
     // What an earlier NEO left about other projects.
     removeOutdated()

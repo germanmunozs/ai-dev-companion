@@ -109,6 +109,96 @@
         }
       }
     },
+    "approver.git.none": {
+      "comment": "Approver dialog: git's value was asked for and there is none.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git has no value for this project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git no tiene ningún valor para este proyecto"
+          }
+        }
+      }
+    },
+    "approver.save": {
+      "comment": "Approver dialog: button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        }
+      }
+    },
+    "approver.title": {
+      "comment": "Title of the approver dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approver of this project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobador de este proyecto"
+          }
+        }
+      }
+    },
+    "approver.typed": {
+      "comment": "Approver dialog: the user changed the approver.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save keeps it for this project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al guardar se usará en este proyecto"
+          }
+        }
+      }
+    },
+    "approver.useGit": {
+      "comment": "Approver dialog: button. It shows git's value; Save forgets the saved one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Git's Value"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar el valor de git"
+          }
+        }
+      }
+    },
     "availability.available": {
       "comment": "Meaning of the agent availability available.",
       "extractionState": "manual",
@@ -177,6 +267,582 @@
           "stringUnit": {
             "state": "translated",
             "value": "No disponible"
+          }
+        }
+      }
+    },
+    "decision.abandon.title": {
+      "comment": "Title of the abandonment dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandon this feature?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Abandonar esta feature?"
+          }
+        }
+      }
+    },
+    "decision.applied": {
+      "comment": "Result of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicado"
+          }
+        }
+      }
+    },
+    "decision.approve.title": {
+      "comment": "Title of the approval dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve this step?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar este paso?"
+          }
+        }
+      }
+    },
+    "decision.approver": {
+      "comment": "Decision dialog: text field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approver"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobador"
+          }
+        }
+      }
+    },
+    "decision.blocked.approver": {
+      "comment": "Decision dialog: why Confirm is not available.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the approver."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el aprobador."
+          }
+        }
+      }
+    },
+    "decision.blocked.noAIDev": {
+      "comment": "Decision dialog: why Confirm is not available.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO does not know which ai-dev to use."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO no sabe qué ai-dev usar."
+          }
+        }
+      }
+    },
+    "decision.blocked.reason": {
+      "comment": "Decision dialog: why Confirm is not available.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the reason."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el motivo."
+          }
+        }
+      }
+    },
+    "decision.blocked.state": {
+      "comment": "Decision dialog: why Confirm is not available. %@ is a state.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This feature is now %@. Close this and decide again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta feature está ahora en %@. Cierra esto y vuelve a decidir."
+          }
+        }
+      }
+    },
+    "decision.blocked.unreadable": {
+      "comment": "Decision dialog: why Confirm is not available, and in the result.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO cannot read this feature now."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEO no puede leer esta feature ahora."
+          }
+        }
+      }
+    },
+    "decision.change": {
+      "comment": "Decision dialog: label of the current and the target state.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "State change"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio de estado"
+          }
+        }
+      }
+    },
+    "decision.close": {
+      "comment": "Decision dialog: closes the result.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar"
+          }
+        }
+      }
+    },
+    "decision.command": {
+      "comment": "Decision dialog: label of the exact command.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando"
+          }
+        }
+      }
+    },
+    "decision.command.needsApprover": {
+      "comment": "Decision dialog: in place of the command.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the approver to see the command."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el aprobador para ver el comando."
+          }
+        }
+      }
+    },
+    "decision.command.needsReason": {
+      "comment": "Decision dialog: in place of the command.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a reason to see the command."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un motivo para ver el comando."
+          }
+        }
+      }
+    },
+    "decision.confirm": {
+      "comment": "Decision dialog: runs the command.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar"
+          }
+        }
+      }
+    },
+    "decision.notApplied": {
+      "comment": "Result of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No aplicado"
+          }
+        }
+      }
+    },
+    "decision.notRun": {
+      "comment": "Result of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not run"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ejecutó"
+          }
+        }
+      }
+    },
+    "decision.notRun.body": {
+      "comment": "Result of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev could not be started. Nothing was changed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo iniciar ai-dev. No ha cambiado nada."
+          }
+        }
+      }
+    },
+    "decision.notice": {
+      "comment": "Decision dialog: notice.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev will write the approver and the reason in this project. It does not verify who you are."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev escribirá el aprobador y el motivo en este proyecto. No comprueba quién eres."
+          }
+        }
+      }
+    },
+    "decision.notice.final": {
+      "comment": "Decision dialog: notice, to abandon.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This cannot be undone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto no se puede deshacer."
+          }
+        }
+      }
+    },
+    "decision.origin.git": {
+      "comment": "Decision dialog: where the approver comes from.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From git"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De git"
+          }
+        }
+      }
+    },
+    "decision.origin.none": {
+      "comment": "Decision dialog: there is no approver.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type who approves"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe quién aprueba"
+          }
+        }
+      }
+    },
+    "decision.origin.saved": {
+      "comment": "Decision dialog: where the approver comes from.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved for this project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado para este proyecto"
+          }
+        }
+      }
+    },
+    "decision.origin.typed": {
+      "comment": "Decision dialog: the user changed the approver.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm saves it for this project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al confirmar se guarda para este proyecto"
+          }
+        }
+      }
+    },
+    "decision.project": {
+      "comment": "Decision dialog: label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proyecto"
+          }
+        }
+      }
+    },
+    "decision.reason.optional": {
+      "comment": "Decision dialog: text field, to approve.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason (optional)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo (opcional)"
+          }
+        }
+      }
+    },
+    "decision.reason.required": {
+      "comment": "Decision dialog: text field, to abandon.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason (required)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo (obligatorio)"
+          }
+        }
+      }
+    },
+    "decision.running": {
+      "comment": "Decision dialog: the command is running.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutando…"
+          }
+        }
+      }
+    },
+    "decision.stateNow": {
+      "comment": "Result of a decision. %@ is a state, or \"Reading…\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "State now: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado ahora: %@"
+          }
+        }
+      }
+    },
+    "decision.unknown": {
+      "comment": "Result of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result unknown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado desconocido"
+          }
+        }
+      }
+    },
+    "decision.unknown.body": {
+      "comment": "Result of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev did not give a clear answer. The decision may or may not have been recorded."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no dio una respuesta clara. La decisión puede haberse registrado o no."
+          }
+        }
+      }
+    },
+    "decision.warnings": {
+      "comment": "Result of a decision: heading of ai-dev's own text.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev says"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev dice"
           }
         }
       }
@@ -397,6 +1063,150 @@
         }
       }
     },
+    "gate.artifacts_missing": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required artifacts are missing"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faltan artefactos necesarios"
+          }
+        }
+      }
+    },
+    "gate.feature_unknown": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev does not know this feature"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no conoce esta feature"
+          }
+        }
+      }
+    },
+    "gate.persistence_failed": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev could not save the decision"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no pudo guardar la decisión"
+          }
+        }
+      }
+    },
+    "gate.state_conflict": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The state changed, or another ai-dev was writing it"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado cambió, u otro ai-dev lo estaba escribiendo"
+          }
+        }
+      }
+    },
+    "gate.state_invalid": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workflow state is invalid"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado de workflow no es válido"
+          }
+        }
+      }
+    },
+    "gate.target_unsupported": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev does not know the target state"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ai-dev no conoce el estado de destino"
+          }
+        }
+      }
+    },
+    "gate.transition_applied": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change was applied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio se aplicó"
+          }
+        }
+      }
+    },
+    "gate.transition_invalid": {
+      "comment": "ai-dev outcome of a decision.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change is not allowed from the current state"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este cambio no se permite desde el estado actual"
+          }
+        }
+      }
+    },
     "key.space": {
       "comment": "Name of the space bar in a shortcut.",
       "extractionState": "manual",
@@ -519,6 +1329,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se puede leer"
+          }
+        }
+      }
+    },
+    "menu.approver": {
+      "comment": "Menu: opens the dialog of the approver.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approver…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobador…"
           }
         }
       }
@@ -1189,6 +2017,42 @@
         }
       }
     },
+    "panel.abandon": {
+      "comment": "Panel, Now tab: heading of the row that abandons the feature.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop this feature"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener esta feature"
+          }
+        }
+      }
+    },
+    "panel.abandon.button": {
+      "comment": "Panel, Now tab: opens the abandonment dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandon…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonar…"
+          }
+        }
+      }
+    },
     "panel.activity": {
       "comment": "Panel row heading: the recommended activity.",
       "extractionState": "manual",
@@ -1221,6 +2085,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Agente"
+          }
+        }
+      }
+    },
+    "panel.approve": {
+      "comment": "Panel, Now tab: heading of the row that approves the next step.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next step for you"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu siguiente paso"
+          }
+        }
+      }
+    },
+    "panel.approve.button": {
+      "comment": "Panel, Now tab: opens the approval dialog.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar…"
           }
         }
       }

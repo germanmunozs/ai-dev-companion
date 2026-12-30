@@ -37,9 +37,10 @@ breaks one of them is wrong even if tests pass.
    `arguments` array. Never `/bin/sh -c`, `zsh -c`, `env`, `osascript` or string-built command lines.
    Text from a project (feature ids, reasons, paths) is passed only as a separate argv element.
 3. **Human authority.** No action that changes state (`agent run`, `workflow approve`, `workflow abandon`)
-   happens without a confirmation dialog that shows the **exact command** and requires clicking Confirm.
-   Approve/Abandon exist **only inside the panel**: never in notifications, global shortcuts, menus or
-   automation. The app never records or claims an approval on the user's behalf.
+   happens without a confirmation dialog that shows the **exact command** and requires an explicit
+   Confirm: its button or its shortcut ⌘Return, never Return alone (spec 008).
+   Approve/Abandon exist **only inside the panel**, on its Now tab: never in notifications, global shortcuts,
+   menus or automation (gate G5). The app never records or claims an approval on the user's behalf.
 4. **Finishing is not approving.** `agent_succeeded` → *Satisfied*. Only a recorded human approval →
    *Celebrating*: a `watch` `workflow_state_changed` with `to: "approved"` **and** a non-null `human_gate`
    whose `decision` is `"approval"`, or a `transition_applied` to `approved` returned by an
@@ -99,7 +100,11 @@ breaks one of them is wrong even if tests pass.
   - If the process dies: relaunch with exponential backoff. If watching is unavailable: poll with
     `watch --once` every 30 s (ANP-18). One `watch` process per registered project (ANP-27).
 - **What NEO runs today:** `version`, `watch --help`, `watch` with and without `--once`, and
-  `workflow guide <feature>`, this last one only while the panel shows the Now tab.
+  `workflow guide <feature>`, this last one only while the panel shows the Now tab. After a Confirm, and once for
+  each, `workflow approve` or `workflow abandon` (spec 008).
+- **The only other program NEO runs is git**, for one reading: `git config --null --get user.email` in the project's
+  folder, when it is about to show an approver that is not saved. By absolute path and without a shell, but never
+  Apple's launcher in `/usr/bin`, which can offer to install the developer tools (spec 008 research H7).
 
 ## 5. NEO's nine states
 
@@ -144,11 +149,12 @@ macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observati
   - **Model:** `NEOCore`, `AIDevClient`, and in the app the observation service (`StatusRefresher`, no
     presentation state; publishes a snapshot) and the preferences behind a protocol. No AppKit, no SwiftUI.
   - **ViewModel:** `@MainActor @Observable` classes in the app target (`NEOViewModel`, `MenuViewModel`,
-    `BubbleViewModel`, `PanelViewModel`, `ShortcutViewModel`, `NotificationsViewModel`)
+    `BubbleViewModel`, `PanelViewModel`, `ShortcutViewModel`, `NotificationsViewModel`, `DecisionViewModel`,
+    `ApproverViewModel`)
     plus presentation helpers (`StatusText`). User actions are *intents* (methods). Never import AppKit or
     SwiftUI. A state-changing action's confirmation is decided here, never in a view (§3 rule 3).
   - **View:** SwiftUI views and the AppKit bridge (`NEOHostingView`, `NotchWindowController`,
-    `NotchPanel`, `BubbleWindowController`, `PanelWindow`, `PanelWindowController`, `PanelHotKey`, `StatusMenu`, `TargetDialogs`, `ScreenReader`,
+    `NotchPanel`, `BubbleWindowController`, `PanelWindow`, `PanelWindowController`, `DialogWindowController`, `PanelHotKey`, `StatusMenu`, `TargetDialogs`, `ScreenReader`,
     `SystemNotifications`, `KeyboardReturn`). Render the ViewModel and send intents;
     never import `AIDevClient`, never call a Model service.
   - **Composition root:** `NEOApp`/`AppDelegate` only create and connect objects; the one declared exception
@@ -163,6 +169,12 @@ macOS app target (NEO.app)          MVVM (ADR-007): views, ViewModels, observati
   rules; `NotificationsViewModel` decides what is sent; `SystemNotifications` is the only adapter to macOS. A click
   makes macOS activate NEO, so `KeyboardReturn` gives the keyboard back when the panel closes. `AgentRunWatch` has
   no input until ANP-24.
+- **Decisions** (spec 008): `GateCommand` (the exact arguments and the text shown), `GateRun` (what the answer proves) and
+  `ApprovalLog` (one celebration per approval) in `NEOCore`; `AIDevClient.run` runs it once and never retries.
+  `DecisionViewModel` holds one immutable command from the dialog to the run, and `DecisionService` runs it and reads the
+  state again. The approver is the one saved for the project (`ApproverSettings`) or git's (`GitIdentity`);
+  `ApproverViewModel` is the menu's dialog for it. `DialogWindowController` shows both dialogs in a non-activating window;
+  `PanelViewModel` hides the panel meanwhile.
 - **Window:** borderless, non-activating `NSPanel` above the menu bar, `collectionBehavior` including
   `.canJoinAllSpaces`, `.fullScreenAuxiliary`, `.stationary`. Notch geometry from public `NSScreen` APIs
   (`safeAreaInsets`, `auxiliaryTopLeftArea`, `auxiliaryTopRightArea`). NEO sits in a black wing to the
@@ -222,6 +234,9 @@ scripts/test-architecture-gate.sh
 - `scripts/ci-gates.sh` runs gates G1–G8 in order and stops at the first failure; CI
   (`.github/workflows/ci.yml`, runner `xcode-27`, Xcode 27.2) runs the same script on every pull request
   into `dev` or `main`.
+- G5 also says where the decisions may be: only `NEOCore/GateCommand.swift` names `"approve"` and `"abandon"`, only
+  `Views/DecisionView.swift` calls `confirm()`, only `AIDevClient/GitIdentity.swift` names git, and nothing names
+  `"agent"` until spec 009.
 - G8 enforces ADR-007's dependency rule (`specs/003-mvvm-architecture/contracts/architecture.md`):
   every app file is in `App/`, `Model/`, `ViewModels/` or `Views/`; Model and ViewModels import no
   AppKit, SwiftUI or Cocoa; views import no `AIDevClient` and name no Model service type; NEOCore

@@ -433,6 +433,10 @@ struct NotificationsViewModelTests {
     #expect(!click(rig, reviews("a")))
     await rig.read(("a", .implemented))
     #expect(!click(rig, reviews("a")))
+    // A dialog is open: it still opens nothing, but the end of the dialog gives the keyboard back.
+    rig.panel.isDialogOpen = true
+    #expect(click(rig, reviews("a")))
+    #expect(!rig.panel.isOpen)
     #expect(rig.service.calls.isEmpty)
   }
 

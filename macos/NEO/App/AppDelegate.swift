@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var windowController: NotchWindowController?
   private var bubbleController: BubbleWindowController?
   private var panelController: PanelWindowController?
+  private var decisionController: DialogWindowController?
+  private var approverController: DialogWindowController?
   private var refresher: StatusRefresher?
   private var viewModel: NEOViewModel?
 
@@ -37,9 +39,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let guide = GuideReader(
       observation: { refresher.snapshot },
       read: { project, id in await client.guide(project: project, featureID: id) })
+    let approverSettings = ApproverSettings()
+    let git = GitIdentity()
+    let approvers = ApproverSource(
+      preferences: approverSettings, gitEmail: { project in await git.userEmail(in: project) })
+    let decisions = DecisionViewModel(
+      service: refresher,
+      decisions: DecisionService(
+        refresher: refresher,
+        run: { command, project in await client.run(command, project: project) }),
+      preferences: approverSettings, approvers: approvers)
+    decisionController = DialogWindowController(
+      model: decisions, near: { viewModel.placement?.windowFrame })
+    let approver = ApproverViewModel(
+      service: refresher, preferences: approverSettings, approvers: approvers)
+    approverController = DialogWindowController(
+      model: approver, near: { viewModel.placement?.windowFrame })
     let dialogs = TargetDialogs()
     let panelViewModel = PanelViewModel(
-      service: refresher, guide: guide, neo: viewModel, dialogs: dialogs, effects: AppKitEffects())
+      service: refresher, guide: guide, neo: viewModel, dialogs: dialogs, decisions: decisions,
+      effects: AppKitEffects())
     let keyboard = KeyboardReturn()
     panelController = PanelWindowController(viewModel: panelViewModel, keyboard: keyboard)
     let shortcut = ShortcutViewModel(
@@ -56,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       service: refresher, preferences: settings,
       dialogs: PanelHidingDialogs(dialogs: dialogs, panel: panelViewModel),
       effects: AppKitEffects(), panel: panelViewModel, shortcut: shortcut,
+      approver: PanelHidingApprover(dialog: approver, panel: panelViewModel),
       notifications: notifications)
     let bubbleViewModel = BubbleViewModel(neo: viewModel, isPanelOpen: { panelViewModel.isOpen })
     bubbleController = BubbleWindowController(viewModel: bubbleViewModel)

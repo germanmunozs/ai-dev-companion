@@ -5,12 +5,14 @@ enum PanelTab: CaseIterable, Hashable {
   case now, features, agents, environment
 }
 
-/// Everything a row of the panel can do. Nothing changes a project's or ai-dev's state (FR-017).
+/// Everything a row of the panel can do. Nothing changes a project's or ai-dev's state: `decide` only opens
+/// the dialog where a person confirms it (spec 008).
 enum PanelAction: Equatable {
   case chooseProject
   case showFeatures
   /// Makes this the chosen feature: ai-dev's id, exactly as given.
   case chooseFeature(String)
+  case decide(Decision)
   /// Puts this text on the pasteboard; NEO never runs it.
   case copy(String)
 }
@@ -99,7 +101,8 @@ struct PanelRows {
   func now(_ snapshot: ObservationSnapshot, _ guide: GuideContent) -> [PanelRow] {
     if let rows = unavailable(snapshot) { return rows }
     let status = PanelRow(text: text.full(snapshot.status))
-    guard let chosen = snapshot.target.chosenFeature else {
+    guard let chosen = snapshot.target.chosenFeature, let project = snapshot.target.chosenProject
+    else {
       return [
         status,
         PanelRow(
@@ -107,13 +110,33 @@ struct PanelRows {
           actionTitle: text.localized("panel.showFeatures")),
       ]
     }
-    let id = snapshot.project?.feature(chosen)?.id ?? chosen
+    let feature = snapshot.project?.feature(chosen)
+    let id = feature?.id ?? chosen
+    // Before the guide, so they do not move when it arrives.
+    let first = [status] + (feature.map { decisions($0, project) } ?? [])
     switch guide {
-    case .loaded(id, let report, _): return [status] + rows(report)
-    case .failed(id, let failure): return [status, PanelRow(text: text.guideFailure(failure))]
+    case .loaded(id, let report, _): return first + rows(report)
+    case .failed(id, let failure): return first + [PanelRow(text: text.guideFailure(failure))]
     // Nothing yet, or still about another feature.
-    default: return [status, reading]
+    default: return first + [reading]
     }
+  }
+
+  /// What a person can decide about the chosen feature: nothing when its state is final or unreadable (spec
+  /// 008 FR-001).
+  private func decisions(_ feature: ProjectFeature, _ project: String) -> [PanelRow] {
+    guard case .stateReported(let state) = feature.state, let next = state.next else { return [] }
+    func row(_ verb: GateRequest.Verb, to target: WorkflowState, _ key: String) -> PanelRow {
+      PanelRow(
+        heading: text.localized(key),
+        text: "\(PlainText.singleLine(feature.id)): \(text.change(state, target))",
+        action: .decide(
+          Decision(verb: verb, projectPath: project, featureID: feature.id, state: state)),
+        actionTitle: text.localized("\(key).button"))
+    }
+    return [
+      row(.approve, to: next, "panel.approve"), row(.abandon, to: .abandoned, "panel.abandon"),
+    ]
   }
 
   private func rows(_ report: GuideReport) -> [PanelRow] {

@@ -186,3 +186,46 @@ struct StatusText {
     String(format: localized(key), arguments: arguments.map { $0 as NSString })
   }
 }
+
+/// The texts of a decision (spec 008 contracts/ui-surface.md). Every value from ai-dev or the project passes
+/// through `PlainText`.
+extension StatusText {
+  func change(_ from: WorkflowState, _ to: WorkflowState) -> String {
+    "\(name(from)) → \(name(to))"
+  }
+
+  func name(_ outcome: GateReport.Outcome) -> String {
+    "\(localized("gate.\(outcome.rawValue)")) (\(outcome.rawValue))"
+  }
+
+  struct ResultText: Equatable {
+    var title: String
+    var lines: [String]
+  }
+
+  func result(_ verdict: GateRun.Verdict) -> ResultText {
+    switch verdict {
+    case .applied(let report):
+      return ResultText(title: localized("decision.applied"), lines: change(report))
+    case .notApplied(let report):
+      return ResultText(
+        title: localized("decision.notApplied"),
+        lines: [name(report.outcome)] + change(report)
+          + report.missingArtifacts.map {
+            "\(localized("panel.missingArtifact")): \(PlainText.singleLine($0))"
+          })
+    case .unknown:
+      return ResultText(
+        title: localized("decision.unknown"), lines: [localized("decision.unknown.body")])
+    case .notRun:
+      return ResultText(
+        title: localized("decision.notRun"), lines: [localized("decision.notRun.body")])
+    }
+  }
+
+  /// The states ai-dev reports, when it does.
+  private func change(_ report: GateReport) -> [String] {
+    guard let from = report.fromState, let to = report.target else { return [] }
+    return [change(from, to)]
+  }
+}

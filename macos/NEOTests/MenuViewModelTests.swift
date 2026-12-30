@@ -106,16 +106,16 @@ struct MenuViewModelTests {
     let detail = String(repeating: "d", count: 100)
     // The fixed text is 47 characters, so fitting 60 would leave ai-dev 13: it keeps the minimum of 20.
     #expect(
-      MenuFixture(mode: .unavailable(detail: detail, remedy: nil)).titles[8]
+      MenuFixture(mode: .unavailable(detail: detail, remedy: nil)).titles[9]
         == "Live updates unavailable: \(String(repeating: "d", count: 19))…; checking every 30 s")
     // A short detail fits whole.
     #expect(
-      MenuFixture(mode: .unavailable(detail: "limit", remedy: "raise it")).titles[8]
+      MenuFixture(mode: .unavailable(detail: "limit", remedy: "raise it")).titles[9]
         == "Live updates unavailable: limit raise it; checking every 30 s")
     // In Spanish the fixed text alone is 57 characters: ai-dev's text keeps 20 as well.
     #expect(
       MenuFixture(mode: .unavailable(detail: detail, remedy: nil), bundle: TestBundles.spanish)
-        .titles[8]
+        .titles[9]
         == "Actualización en vivo no disponible: \(String(repeating: "d", count: 19))…; consulta cada 30 s"
     )
   }
@@ -129,7 +129,7 @@ struct MenuViewModelTests {
       ),
       (.unsupported, "Este ai-dev no tiene actualización en vivo; consulta cada 30 s"),
     ] {
-      #expect(MenuFixture(mode: mode, bundle: TestBundles.spanish).titles[8] == title)
+      #expect(MenuFixture(mode: mode, bundle: TestBundles.spanish).titles[9] == title)
     }
   }
 
@@ -138,7 +138,7 @@ struct MenuViewModelTests {
     let inUse = AIDevInUse(
       path: "/opt/tools/ai-dev", version: "v0.5.2", source: .manual(path: "/opt/tools/ai-dev"),
       usable: true)
-    let line = MenuFixture(inUse: inUse, bundle: TestBundles.spanish).items[7]
+    let line = MenuFixture(inUse: inUse, bundle: TestBundles.spanish).items[8]
     #expect(line.title == "ai-dev: /opt/tools/ai-dev (v0.5.2, fijado a mano)")
     #expect(!line.isEnabled)
     #expect(line.intent == nil)
@@ -234,7 +234,7 @@ struct MenuViewModelTests {
         TestBundles.english,
         [
           "ai-dev was not found", "Open Panel", "Refresh Now", "Choose Project…", "/Users/me/app",
-          "Feature…", "Turn On Notifications",
+          "Feature…", "Approver…", "Turn On Notifications",
           "ai-dev: not found", "Live updates: off", "Set Panel Shortcut…", "Set ai-dev Path…",
           "Use Automatic Search",
           "Install or Update ai-dev…", "Quit NEO",
@@ -245,7 +245,7 @@ struct MenuViewModelTests {
         [
           "No se encontró ai-dev", "Abrir panel", "Actualizar ahora", "Elegir proyecto…",
           "/Users/me/app",
-          "Feature…", "Activar notificaciones", "ai-dev: no encontrado",
+          "Feature…", "Aprobador…", "Activar notificaciones", "ai-dev: no encontrado",
           "Actualización en vivo: desactivada",
           "Fijar atajo del panel…",
           "Fijar ruta de ai-dev…", "Usar búsqueda automática", "Instalar o actualizar ai-dev…",
@@ -258,19 +258,19 @@ struct MenuViewModelTests {
         manualAIDevPath: "/opt/tools/ai-dev", bundle: bundle
       ).entries
       let intents: [MenuIntent?] = [
-        nil, .openPanel, .refresh, .chooseProject, nil, .chooseFeature,
+        nil, .openPanel, .refresh, .chooseProject, nil, .chooseFeature, .setApprover,
         .turnOnNotifications, nil, nil, .setShortcut,
         .setAIDevPath,
         .useAutomaticSearch, .openInstallPage, .quit,
       ]
       var expected = zip(titles, intents).map { MenuEntry.item(MenuItem(title: $0, intent: $1)) }
-      // The data-model table: separators after Refresh Now, after Feature…, after the notifications and before Quit NEO.
-      expected.insert(.separator, at: 13)
+      // The data-model table: separators after Refresh Now, after Approver…, after the notifications and before Quit NEO.
+      expected.insert(.separator, at: 14)
+      expected.insert(.separator, at: 8)
       expected.insert(.separator, at: 7)
-      expected.insert(.separator, at: 6)
       expected.insert(.separator, at: 3)
       #expect(entries == expected)
-      #expect(entries.count == 18)
+      #expect(entries.count == 19)
     }
   }
 
@@ -287,8 +287,9 @@ struct MenuViewModelTests {
       for item in fixture.items {
         #expect(item.isEnabled == (item.intent != nil), "\(item.title)")
       }
-      // Only the status, project, ai-dev and mode lines are disabled.
-      #expect(fixture.items.filter { !$0.isEnabled }.count == 4)
+      // Only the status, project, ai-dev and mode lines are disabled, and the approver without a project.
+      let withoutProject = fixture.service.snapshot.target.chosenProject == nil
+      #expect(fixture.items.filter { !$0.isEnabled }.count == (withoutProject ? 5 : 4))
     }
   }
 
@@ -303,7 +304,7 @@ struct MenuViewModelTests {
     let intents = fixture.items.compactMap(\.intent)
     #expect(
       intents == [
-        .openPanel, .refresh, .chooseProject, .chooseFeature, .turnOnNotifications,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .setApprover, .turnOnNotifications,
         .setShortcut, .setAIDevPath, .useAutomaticSearch, .openInstallPage, .quit,
       ])
     for intent in intents {
@@ -321,19 +322,41 @@ struct MenuViewModelTests {
     #expect(fixture.effects.opened == [MenuViewModel.installPage])
     #expect(fixture.effects.quits == 1)
     #expect(fixture.panel.calls == ["open", "refreshGuide"])
+    #expect(fixture.approver.opens == 1)
   }
 
-  @Test("MenuIntent has exactly the fourteen intents; none approves or abandons")
+  @Test("Approver… is after Feature…, without its value, and needs a project (spec 008 FR-021)")
+  func approverItem() {
+    for (bundle, title) in [
+      (TestBundles.english, "Approver…"), (TestBundles.spanish, "Aprobador…"),
+    ] {
+      for path in [nil, "", "/p"] as [String?] {
+        let fixture = MenuFixture(projectPath: path, bundle: bundle)
+        let entries = fixture.entries
+        let index = entries.firstIndex { item($0)?.intent == .chooseFeature }! + 1
+        #expect(
+          entries[index]
+            == .item(MenuItem(title: title, intent: path == "/p" ? .setApprover : nil)))
+        #expect(entries[index + 1] == .separator)
+        // Opening the menu opens nothing, so git is not run.
+        fixture.viewModel.menuWillOpen()
+        #expect(fixture.approver.opens == 0)
+      }
+    }
+  }
+
+  @Test("MenuIntent has exactly the fifteen intents; none approves or abandons")
   func closedIntents() {
     #expect(
       MenuIntent.allCases == [
-        .openPanel, .refresh, .chooseProject, .chooseFeature, .turnOnNotifications,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .setApprover, .turnOnNotifications,
         .turnOffNotifications, .silenceNotifications, .resumeNotifications, .setShortcut,
         .removeShortcut,
         .setAIDevPath, .useAutomaticSearch, .openInstallPage, .quit,
       ])
     for intent in MenuIntent.allCases {
-      let name = String(describing: intent).lowercased()
+      // The approver is a preference; setting it decides nothing.
+      let name = String(describing: intent).lowercased().replacing("approver", with: "")
       #expect(!name.contains("approve") && !name.contains("abandon"), "\(name)")
     }
   }
@@ -436,10 +459,10 @@ struct MenuViewModelTests {
 
   // MARK: Notifications (spec 007 contracts/ui-surface.md, *Menu*)
 
-  /// The entries between the separator after Feature… and the next one.
+  /// The entries between the separator after Approver… and the next one.
   private func notificationGroup(_ fixture: MenuFixture) -> [MenuItem] {
     let entries = fixture.entries
-    let start = entries.firstIndex { item($0)?.intent == .chooseFeature }! + 1
+    let start = entries.firstIndex { item($0)?.intent == .chooseFeature }! + 2
     #expect(entries[start] == .separator)
     return entries[(start + 1)...].prefix { $0 != .separator }.compactMap(item)
   }

@@ -24,7 +24,8 @@ struct PanelScroll: Equatable {
 }
 
 /// The panel (spec 006 US2, data-model.md *PanelViewModel*): whether it is open, its tab and its rows.
-/// Only the user opens it (FR-021), and nothing in it changes ai-dev's state (FR-017).
+/// Only the user opens it (FR-021), and nothing in it changes ai-dev's state: a decision is confirmed in its
+/// own dialog (spec 008).
 @MainActor
 @Observable
 final class PanelViewModel: PanelCommands {
@@ -32,6 +33,7 @@ final class PanelViewModel: PanelCommands {
   @ObservationIgnored private let guide: any GuideService
   @ObservationIgnored private let neo: NEOViewModel
   @ObservationIgnored private let dialogs: any TargetDialogPresenting
+  @ObservationIgnored private let decisions: any DecisionPresenting
   @ObservationIgnored private let effects: any AppEffects
   @ObservationIgnored private let text: StatusText
   @ObservationIgnored private var placementLoop: ObservationLoop?
@@ -42,8 +44,10 @@ final class PanelViewModel: PanelCommands {
 
   private(set) var isOpen = false
   @ObservationIgnored private(set) var openings = 0
+  /// The decision's dialog is not modal, so the menu can open another one on top of it (spec 008 H1).
+  private var openDialogs = 0
   /// One of NEO's dialogs is open: the panel hides, so the dialog is not under it (research P6).
-  private(set) var isDialogOpen = false
+  var isDialogOpen: Bool { openDialogs > 0 }
   private(set) var tab = PanelTab.now
   /// The highlighted row: its place, and its feature when it is about one.
   private var highlight = (index: 0, featureID: String?.none)
@@ -57,12 +61,14 @@ final class PanelViewModel: PanelCommands {
 
   init(
     service: any ObservationService, guide: any GuideService, neo: NEOViewModel,
-    dialogs: any TargetDialogPresenting, effects: any AppEffects, text: StatusText = StatusText()
+    dialogs: any TargetDialogPresenting, decisions: any DecisionPresenting,
+    effects: any AppEffects, text: StatusText = StatusText()
   ) {
     self.service = service
     self.guide = guide
     self.neo = neo
     self.dialogs = dialogs
+    self.decisions = decisions
     self.effects = effects
     self.text = text
   }
@@ -266,6 +272,9 @@ final class PanelViewModel: PanelCommands {
     case .chooseFeature(let id):
       service.updateTarget(projectPath: service.snapshot.target.projectPath ?? "", featureID: id)
       select(.now)
+    case .decide(let decision):
+      let opened = decisions.open(decision, onClose: { [weak self] in self?.endDialog() })
+      if opened { beginDialog() }
     case .copy(let text): effects.copy(text)
     }
   }
@@ -282,17 +291,38 @@ final class PanelViewModel: PanelCommands {
   }
 
   func beginDialog() {
-    isDialogOpen = true
+    openDialogs += 1
     updateGuide()
   }
 
   func endDialog() {
-    isDialogOpen = false
+    openDialogs = max(0, openDialogs - 1)
     updateGuide()
   }
 
   private func updateGuide() {
     if isOpen, !isDialogOpen, tab == .now { guide.show() } else { guide.hide() }
+  }
+}
+
+/// The approver's dialog, with the panel hidden while it is open.
+@MainActor
+final class PanelHidingApprover: ApproverPresenting {
+  private let dialog: any ApproverPresenting
+  private let panel: PanelViewModel
+
+  init(dialog: any ApproverPresenting, panel: PanelViewModel) {
+    self.dialog = dialog
+    self.panel = panel
+  }
+
+  func open(onClose: @escaping () -> Void) -> Bool {
+    let opened = dialog.open(onClose: { [weak panel] in
+      panel?.endDialog()
+      onClose()
+    })
+    if opened { panel.beginDialog() }
+    return opened
   }
 }
 

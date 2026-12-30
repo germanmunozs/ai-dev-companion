@@ -118,6 +118,14 @@ run_case "A4 StatusRefresher named in Views" macos/NEO/Views "let _: StatusRefre
 run_case "A4 ShortcutSettings named in Views" macos/NEO/Views "let _: ShortcutSettings? = nil" A4
 run_case "A4 NotificationSettings named in Views" macos/NEO/Views \
 	"let _: NotificationSettings? = nil" A4
+run_case "A4 ApproverSettings named in Views" macos/NEO/Views \
+	"let _: ApproverSettings? = nil" A4
+run_case "A4 ApproverPreferences named in Views" macos/NEO/Views \
+	"let _: (any ApproverPreferences)? = nil" A4
+run_case "A4 ApproverSource named in Views" macos/NEO/Views \
+	"let _: ApproverSource? = nil" A4
+run_case "A4 DecisionService named in Views" macos/NEO/Views \
+	"let _: DecisionService? = nil" A4
 run_case "A4 GuideReader named in Views" macos/NEO/Views "let _: GuideReader? = nil" A4
 run_case "A6 import Carbon in Views" macos/NEO/Views "import Carbon" A6
 run_case "A6 import Carbon.HIToolbox in App" macos/NEO/App "import Carbon.HIToolbox" A6

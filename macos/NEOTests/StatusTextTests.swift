@@ -328,4 +328,113 @@ struct StatusTextTests {
     #expect(cut.hasPrefix("start") && cut.hasSuffix("end and 2 more") && cut.contains("…"))
     #expect(cut.count == StatusText.notificationIDLimit + " and 2 more".count)
   }
+
+  // MARK: Decisions (spec 008 contracts/ui-surface.md)
+
+  @Test("the dialog's texts, with what ai-dev writes and does not verify (FR-008)")
+  @MainActor func decisionTexts() async {
+    let english = DecisionRig(saved: ["/p": "ana"])
+    await english.open()
+    #expect(english.model.title == "Approve this step?")
+    #expect(
+      english.model.facts.map(\.text) == ["p — /p", "a", "Planned (planned) → Tasked (tasked)"])
+    #expect(english.model.originText == "Saved for this project")
+    #expect(
+      english.model.notice
+        == "ai-dev will write the approver and the reason in this project. It does not verify who you are."
+    )
+    let spanish = DecisionRig(bundle: TestBundles.spanish)
+    await spanish.open()
+    #expect(spanish.model.title == "¿Aprobar este paso?")
+    #expect(spanish.model.originText == "De git")
+    #expect(
+      spanish.model.notice
+        == "ai-dev escribirá el aprobador y el motivo en este proyecto. No comprueba quién eres.")
+  }
+
+  @Test("why Confirm is not available, in English and Spanish")
+  @MainActor func decisionBlocked() async {
+    for (bundle, state, unreadable, noAIDev) in [
+      (
+        TestBundles.english,
+        "This feature is now Tasked (tasked). Close this and decide again.",
+        "NEO cannot read this feature now.", "NEO does not know which ai-dev to use."
+      ),
+      (
+        TestBundles.spanish,
+        "Esta feature está ahora en Con tareas (tasked). Cierra esto y vuelve a decidir.",
+        "NEO no puede leer esta feature ahora.", "NEO no sabe qué ai-dev usar."
+      ),
+    ] {
+      let rig = DecisionRig(bundle: bundle)
+      await rig.open()
+      #expect(rig.model.blockedText == nil)
+      rig.publish(.tasked)
+      #expect(rig.model.blockedText == state)
+      rig.service.publish(project: nil)
+      #expect(rig.model.blockedText == unreadable)
+      // Back to the state shown: the dialog is true again.
+      rig.publish(.planned)
+      #expect(rig.model.canConfirm)
+      rig.service.snapshot.inUse = nil
+      #expect(rig.model.blockedText == noAIDev)
+      #expect(rig.model.commandText == noAIDev)
+      rig.service.snapshot.inUse = AIDevInUse(
+        path: "/gone", version: nil, source: .manual(path: "/gone"), usable: false)
+      #expect(rig.model.blockedText == noAIDev && !rig.model.canConfirm)
+    }
+  }
+
+  @Test("every result: its title, ai-dev's data, and its warnings verbatim (FR-012 to FR-014)")
+  @MainActor func decisionResults() async {
+    for (bundle, applied, refused, unknown, unknownBody, notRun, notRunBody) in [
+      (
+        TestBundles.english, "Applied", "Not applied", "Result unknown",
+        "ai-dev did not give a clear answer. The decision may or may not have been recorded.",
+        "Not run", "ai-dev could not be started. Nothing was changed."
+      ),
+      (
+        TestBundles.spanish, "Aplicado", "No aplicado", "Resultado desconocido",
+        "ai-dev no dio una respuesta clara. La decisión puede haberse registrado o no.",
+        "No se ejecutó", "No se pudo iniciar ai-dev. No ha cambiado nada."
+      ),
+    ] {
+      let text = StatusText(bundle: bundle)
+      let change = "\(text.name(.planned)) → \(text.name(.tasked))"
+      #expect(text.result(DecisionRig.applied().verdict) == .init(title: applied, lines: [change]))
+      #expect(
+        text.result(DecisionRig.refused(.artifactsMissing, missing: ["plan.md", "x\n.md"]).verdict)
+          == .init(
+            title: refused,
+            lines: [
+              text.name(GateReport.Outcome.artifactsMissing), change,
+              "\(text.localized("panel.missingArtifact")): plan.md",
+              "\(text.localized("panel.missingArtifact")): x .md",
+            ]))
+      #expect(text.result(.unknown) == .init(title: unknown, lines: [unknownBody]))
+      #expect(text.result(.notRun) == .init(title: notRun, lines: [notRunBody]))
+    }
+    for outcome in [
+      GateReport.Outcome.transitionInvalid, .stateConflict, .persistenceFailed, .artifactsMissing,
+      .targetUnsupported, .featureUnknown, .stateInvalid, .transitionApplied,
+    ] {
+      for bundle in [TestBundles.english, TestBundles.spanish] {
+        let name = StatusText(bundle: bundle).name(outcome)
+        #expect(name.hasSuffix(" (\(outcome.rawValue))") && !name.hasPrefix("gate."))
+      }
+    }
+    let rig = DecisionRig()
+    rig.decisions.result = DecisionRig.refused(
+      .persistenceFailed, warnings: "ai-dev: warning: disk\u{202E} full\n")
+    await rig.open()
+    rig.model.confirm()
+    #expect(await eventually { rig.model.warnings != nil })
+    #expect(rig.model.warnings == "ai-dev: warning: disk  full")
+    rig.model.close()
+    rig.decisions.result = DecisionRig.applied()
+    await rig.open()
+    rig.model.confirm()
+    #expect(await eventually { rig.model.verdict != nil })
+    #expect(rig.model.warnings == nil)
+  }
 }

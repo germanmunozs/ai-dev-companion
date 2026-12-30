@@ -76,7 +76,7 @@ done
 
 # A3, A4: views reach the Model only through ViewModels.
 client_import="$(import_pattern 'AIDevClient')"
-model_types='(^|[^A-Za-z0-9_])(StatusRefresher|ObservationSettings|ObservationPreferences|LiveUpdater|LiveUpdating|ShortcutSettings|ShortcutPreferences|NotificationSettings|NotificationPreferences|GuideReader)([^A-Za-z0-9_]|$)'
+model_types='(^|[^A-Za-z0-9_])(StatusRefresher|ObservationSettings|ObservationPreferences|LiveUpdater|LiveUpdating|ShortcutSettings|ShortcutPreferences|NotificationSettings|NotificationPreferences|GuideReader|ApproverSettings|ApproverPreferences|ApproverSource|DecisionService)([^A-Za-z0-9_]|$)'
 if [ -d "$app/Views" ]; then
 	while IFS= read -r file; do
 		while IFS=: read -r line _; do

@@ -11,6 +11,7 @@ final class PanelWindowController {
 
   private struct Shown: Equatable {
     var isOpen: Bool
+    var isDialogOpen: Bool
     /// Nil while the window is off screen.
     var placement: Placement?
   }
@@ -39,7 +40,8 @@ final class PanelWindowController {
       self,
       read: { _ in
         Shown(
-          isOpen: viewModel.isOpen, placement: viewModel.isVisible ? viewModel.placement : nil)
+          isOpen: viewModel.isOpen, isDialogOpen: viewModel.isDialogOpen,
+          placement: viewModel.isVisible ? viewModel.placement : nil)
       },
       onChange: { controller, shown in controller.apply(shown) })
   }
@@ -57,8 +59,9 @@ final class PanelWindowController {
     if !shown.isOpen, host != nil {
       host = nil
       window.contentView = NSView()
-      keyboard.giveBack()
     }
+    // NEO's last window closed: a dialog can end without the panel (spec 008 H1).
+    if !shown.isOpen, !shown.isDialogOpen { keyboard.giveBack() }
   }
 
   private func show(_ placement: Placement) {

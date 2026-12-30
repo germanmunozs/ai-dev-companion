@@ -16,7 +16,7 @@ final class KeyboardReturn {
   private let events: NotificationCenter
   private var resignObserver: (any NSObjectProtocol)?
 
-  /// Whether the open panel comes from a click on a notification, and NEO has been in front since.
+  /// Whether a notification was clicked to open the panel, or during a dialog, and NEO has been in front since.
   private(set) var isPending = false
   private var goBack: (@MainActor () -> Bool)?
   private(set) var clickCheck: Task<Void, Never>?
@@ -74,7 +74,7 @@ final class KeyboardReturn {
     }
   }
 
-  /// The panel closed.
+  /// The panel closed, or a dialog without the panel did.
   func giveBack() {
     guard isPending else { return }
     isPending = false
