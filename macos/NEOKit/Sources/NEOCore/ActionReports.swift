@@ -1,7 +1,7 @@
 import Foundation
 
 // The reports of ai-dev's state-changing commands (spec 005 contracts/adapter-consumption.md). This file
-// only reads them: NEO has no way to run these commands yet (research F9; ANP-24, ANP-25).
+// only reads them: `GateCommand` builds `approve` and `abandon`, and nothing builds `agent run` yet (ANP-24).
 
 // MARK: - agent run
 

@@ -21,6 +21,7 @@ enum MenuIntent: Equatable, CaseIterable {
   case refresh
   case chooseProject
   case chooseFeature
+  case setApprover
   case turnOnNotifications
   case turnOffNotifications
   case silenceNotifications
@@ -60,6 +61,7 @@ final class MenuViewModel {
   @ObservationIgnored private let effects: any AppEffects
   @ObservationIgnored private let panel: any PanelCommands
   @ObservationIgnored private let shortcut: ShortcutViewModel
+  @ObservationIgnored private let approver: any ApproverPresenting
   @ObservationIgnored private let notifications: NotificationsViewModel
   @ObservationIgnored private let text: StatusText
 
@@ -67,7 +69,8 @@ final class MenuViewModel {
     service: any ObservationService, preferences: any ObservationPreferences,
     dialogs: any TargetDialogPresenting, effects: any AppEffects,
     panel: any PanelCommands, shortcut: ShortcutViewModel,
-    notifications: NotificationsViewModel, text: StatusText = StatusText()
+    approver: any ApproverPresenting, notifications: NotificationsViewModel,
+    text: StatusText = StatusText()
   ) {
     self.service = service
     self.preferences = preferences
@@ -75,6 +78,7 @@ final class MenuViewModel {
     self.effects = effects
     self.panel = panel
     self.shortcut = shortcut
+    self.approver = approver
     self.notifications = notifications
     self.text = text
   }
@@ -86,7 +90,8 @@ final class MenuViewModel {
   var notificationSituation: NotificationsViewModel.Situation { notifications.situation }
 
   /// The menu, in v0.1.0's order, with "Open Panel" after the status and the panel's shortcut before
-  /// ai-dev's path (spec 006), and the notifications after the feature (spec 007). Titles are plain strings: project text can never become markup (FR-020).
+  /// ai-dev's path (spec 006), the approver after the feature (spec 008), and then the notifications
+  /// (spec 007). Titles are plain strings: project text can never become markup (FR-020).
   var entries: [MenuEntry] {
     let snapshot = service.snapshot
     var entries: [MenuEntry] = []
@@ -107,6 +112,10 @@ final class MenuViewModel {
       }
     add(projectLine)
     add(text.localized("menu.feature"), .chooseFeature)
+    // Without the value: git would run each time the menu opens (spec 008 research H8).
+    add(
+      text.localized("menu.approver"),
+      snapshot.target.chosenProject == nil ? nil : .setApprover)
     entries.append(.separator)
     switch notifications.situation {
     case .off: add(text.localized("menu.turnOnNotifications"), .turnOnNotifications)
@@ -161,6 +170,8 @@ final class MenuViewModel {
       let target = preferences.target
       guard let featureID = dialogs.chooseFeature(current: target.featureID ?? "") else { return }
       service.updateTarget(projectPath: target.projectPath ?? "", featureID: featureID)
+    case .setApprover:
+      _ = approver.open(onClose: {})
     case .turnOnNotifications:
       notifications.turnOn()
     case .turnOffNotifications:

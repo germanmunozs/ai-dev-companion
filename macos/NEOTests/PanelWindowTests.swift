@@ -340,6 +340,33 @@ struct PanelWindowTests {
     #expect(desktop.calls == ["activate Editor"])
   }
 
+  @Test("after a click during a dialog, the last window to close gives the keyboard back, once")
+  func keyboardAfterDialog() async {
+    for isPanelOpen in [true, false] {
+      let (rig, counts, desktop) = (PanelRig(), Counts(), Desktop())
+      let keyboard = desktop.keyboard
+      let controller = controller(rig, counts, keyboard: keyboard)
+      if isPanelOpen {
+        rig.panel.open()
+        #expect(await eventually { controller.window.isVisible })
+      }
+      rig.panel.beginDialog()
+      #expect(await eventually { !controller.window.isVisible })
+      keyboard.notificationClicked()
+      #expect(!rig.panel.show(.now))
+      desktop.activateNEO()
+      if isPanelOpen {
+        // NEO loses its place on screen: the panel closes, but the dialog still has the keyboard.
+        rig.panel.close()
+        #expect(await eventually { !controller.hasContent })
+      }
+      #expect(desktop.calls.isEmpty, "\(isPanelOpen)")
+      rig.panel.endDialog()
+      #expect(await eventually { desktop.calls == ["activate Editor"] }, "\(isPanelOpen)")
+      #expect(!keyboard.isPending)
+    }
+  }
+
   @Test("nothing is given back when the user went to another app, by a click or with ⌘Tab")
   func keyboardAlreadyElsewhere() async {
     for byClick in [true, false] {

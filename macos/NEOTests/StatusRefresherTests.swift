@@ -1015,6 +1015,75 @@ struct StatusRefresherTests {
     rig.refresher.stop()
   }
 
+  // MARK: spec 008: an approval NEO ran, and the reading after it
+
+  @Test("an approval NEO ran celebrates without live updates, from the next reading")
+  func ownApproval() async {
+    let rig = makeMomentRig()
+    await rig.observer.setResult(Self.bothApproved)
+    rig.refresher.recordApproval(of: "f", project: "/p")
+    let reading = Task { await rig.refresher.readAgain() }
+    await waitForWaiting(rig.observer, 1)
+    await rig.observer.releaseOne()
+    await reading.value
+    #expect(rig.refresher.snapshot.status.state == .celebrating)
+    rig.refresher.stop()
+  }
+
+  @Test("the same approval from the command and from live updates celebrates once, in both orders")
+  func oneCelebration() async {
+    for commandFirst in [true, false] {
+      let rig = makeMomentRig()
+      let start = rig.clock.now
+      if commandFirst {
+        rig.refresher.recordApproval(of: "f", project: "/p")
+      } else {
+        await approve(rig)
+      }
+      rig.clock.now = start + .seconds(4)
+      if commandFirst {
+        await approve(rig)
+      } else {
+        rig.refresher.recordApproval(of: "f", project: "/p")
+        await send(rig, .observation(Self.bothApproved, project: "/p"))
+      }
+      #expect(rig.refresher.snapshot.status.state == .celebrating)
+      #expect(rig.refresher.snapshot.status.changesAt == start + .seconds(10))
+      rig.refresher.stop()
+    }
+  }
+
+  @Test("an approval NEO ran in a project that is no longer the current one is ignored")
+  func ownApprovalElsewhere() async {
+    let rig = makeMomentRig()
+    rig.refresher.recordApproval(of: "f", project: "/q")
+    await send(rig, .observation(Self.bothApproved, project: "/p"))
+    #expect(rig.refresher.snapshot.status.state == .idle)
+    rig.refresher.stop()
+  }
+
+  @Test("reading again ends only after a reading that started later, also if one was running")
+  func readsAgain() async {
+    let rig = makeMomentRig()
+    rig.refresher.requestRefresh()
+    await waitForWaiting(rig.observer, 1)
+    var ended = false
+    let reading = Task {
+      await rig.refresher.readAgain()
+      ended = true
+    }
+    await Task.yield()
+    await rig.observer.releaseOne()
+    await waitForWaiting(rig.observer, 1)
+    #expect(await rig.observer.targets.count == 2)
+    #expect(!ended)
+    await rig.observer.releaseOne()
+    await reading.value
+    #expect(ended)
+    #expect(await rig.observer.targets.count == 2)
+    rig.refresher.stop()
+  }
+
   // MARK: spec 006: the project and the chosen feature
 
   @Test("choosing another feature re-runs the engine at once, then reads once")
@@ -1186,13 +1255,13 @@ struct StatusRefresherTests {
     rig.refresher.stop()
   }
 
-  @Test("a second approval restarts the 10 s")
+  @Test("a second approval, of another feature, restarts the 10 s")
   func secondApprovalRestarts() async {
     let rig = makeMomentRig()
     let start = rig.clock.now
     await approve(rig)
     rig.clock.now = start + .seconds(6)
-    await approve(rig)
+    await approve(rig, "g")
     #expect(rig.refresher.snapshot.status.state == .celebrating)
     #expect(rig.refresher.snapshot.status.changesAt == start + .seconds(16))
     #expect(await eventually { await rig.sleeper.waiting == 1 })

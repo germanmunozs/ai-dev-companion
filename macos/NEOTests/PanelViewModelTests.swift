@@ -87,6 +87,73 @@ struct PanelViewModelTests {
     #expect(rig.panel.isVisible)
   }
 
+  @Test("two dialogs open at once keep the panel hidden until both close (spec 008 H1)")
+  func twoDialogs() {
+    let rig = PanelRig()
+    rig.panel.open()
+    rig.panel.beginDialog()
+    rig.panel.whileDialogIsOpen { #expect(!rig.panel.isVisible) }
+    #expect(!rig.panel.isVisible && !rig.guide.isShown)
+    rig.panel.endDialog()
+    #expect(rig.panel.isVisible && rig.guide.isShown)
+    rig.panel.endDialog()
+    rig.panel.beginDialog()
+    #expect(!rig.panel.isVisible)
+  }
+
+  // MARK: Decisions (spec 008 FR-001, FR-002)
+
+  private func ready(_ rig: PanelRig) {
+    rig.service.snapshot.target = ObservationTarget(projectPath: "/p", featureID: "a")
+    rig.service.publish(project: PanelSample.project([("a", .planned)]))
+  }
+
+  @Test("no way of opening the panel, nor Return right after, opens the dialog")
+  func openingDecidesNothing() {
+    let ways: [(PanelViewModel) -> Void] = [
+      { $0.open() }, { $0.toggle() }, { _ = $0.show(.now) },
+      {
+        $0.open()
+        $0.select(.features)
+        $0.select(.now)
+      },
+    ]
+    for way in ways {
+      let rig = PanelRig()
+      ready(rig)
+      way(rig.panel)
+      _ = rig.panel.key(.activate)
+      #expect(rig.panel.rows.contains { $0.actionTitle == "Approve…" })
+      #expect(rig.decisions.opened.isEmpty)
+    }
+  }
+
+  @Test("the row opens the dialog with what it showed; the panel hides, and returns when it closes")
+  func decides() {
+    let rig = PanelRig()
+    ready(rig)
+    rig.panel.open()
+    _ = rig.panel.key(.down)
+    _ = rig.panel.key(.activate)
+    #expect(
+      rig.decisions.opened == [
+        Decision(verb: .approve, projectPath: "/p", featureID: "a", state: .planned)
+      ])
+    #expect(rig.panel.isOpen && !rig.panel.isVisible)
+    rig.decisions.close()
+    #expect(rig.panel.isVisible)
+  }
+
+  @Test("while another decision is open, the row does nothing")
+  func refusedDecision() {
+    let rig = PanelRig()
+    ready(rig)
+    rig.decisions.refuses = true
+    rig.panel.open()
+    rig.panel.activate(rig.panel.rows[1], at: 1)
+    #expect(rig.panel.isVisible)
+  }
+
   @Test("the panel follows NEO to a new place, and closes when NEO has none")
   func placement() async throws {
     let rig = PanelRig()
@@ -424,12 +491,17 @@ struct PanelViewModelTests {
     #expect(rig.panel.updatingText == nil)
   }
 
-  @Test("nothing in the panel changes ai-dev's state (FR-017)")
+  @Test("nothing in the panel changes ai-dev's state: a decision only opens its dialog (FR-017)")
   func readOnly() {
+    let decision = Decision(verb: .approve, projectPath: "/p", featureID: "a", state: .draft)
     // Exhaustive on purpose: a new action must be added here and thought about.
-    for action in [PanelAction.chooseProject, .showFeatures, .chooseFeature(""), .copy("")] {
+    for action in [
+      PanelAction.chooseProject, .showFeatures, .chooseFeature(""), .copy(""), .decide(decision),
+    ] {
       switch action {
       case .chooseProject, .showFeatures, .chooseFeature, .copy: break
+      // `DecisionViewModelTests`: opening it runs nothing.
+      case .decide: break
       }
     }
   }
@@ -442,6 +514,7 @@ struct PanelRig {
   let screens = FakeScreens([FakeScreens.fourteenInch])
   let guide = FakeGuide()
   let dialogs = FakeDialogs()
+  let decisions = FakeDecisions()
   let effects = FakeEffects()
   let neo: NEOViewModel
   let panel: PanelViewModel
@@ -451,7 +524,9 @@ struct PanelRig {
     neo = NEOViewModel(service: service, screens: screens, events: nil, text: text)
     neo.refreshPlacement()
     panel = PanelViewModel(
-      service: service, guide: guide, neo: neo, dialogs: dialogs, effects: effects, text: text)
+      service: service, guide: guide, neo: neo, dialogs: dialogs, decisions: decisions,
+      effects: effects,
+      text: text)
     service.publish(project: PanelSample.project([("a", .planned)]))
   }
 

@@ -71,6 +71,8 @@ struct TargetDialogs: TargetDialogPresenting {
     NSApplication.shared.activate()
     defer {
       if let previous, previous != NSRunningApplication.current {
+        // A decision or the approver can still be open under this dialog (spec 008 H1).
+        DialogWindow.inFront?.takeKeyboardWhenNEOLeaves()
         previous.activate()
       }
     }

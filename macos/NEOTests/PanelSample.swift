@@ -113,6 +113,7 @@ final class FakePanel: PanelCommands {
   /// False as if a dialog were open.
   var canShow = true
   private(set) var isOpen = false
+  var isDialogOpen = false
   private(set) var openings = 0
 
   func open() { calls.append("open") }

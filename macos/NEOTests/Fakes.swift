@@ -229,6 +229,7 @@ struct MenuFixture {
   let effects = FakeEffects()
   let panel = FakePanel()
   let shortcut = ShortcutRig()
+  let approver = FakeApproverDialog()
   let center = FakeNotificationCenter()
   let clock = FakeClock()
   let notifications: NotificationsViewModel
@@ -251,7 +252,7 @@ struct MenuFixture {
       center: center, panel: panel, text: StatusText(bundle: bundle), now: { [clock] in clock.now })
     viewModel = MenuViewModel(
       service: service, preferences: preferences, dialogs: dialogs, effects: effects,
-      panel: panel, shortcut: shortcut.shortcut, notifications: notifications,
+      panel: panel, shortcut: shortcut.shortcut, approver: approver, notifications: notifications,
       text: StatusText(bundle: bundle, locale: locale, timeZone: .gmt))
   }
 
@@ -265,6 +266,16 @@ struct MenuFixture {
   }
 
   var titles: [String] { items.map(\.title) }
+}
+
+@MainActor
+final class FakeApproverDialog: ApproverPresenting {
+  private(set) var opens = 0
+
+  func open(onClose: @escaping () -> Void) -> Bool {
+    opens += 1
+    return true
+  }
 }
 
 /// Notification Center as the ViewModel sees it. It records the calls in order; `hold()` makes it answer
@@ -353,4 +364,79 @@ final class FakeNotificationPreferences: NotificationPreferences, @unchecked Sen
   func setNotificationsSilencedUntil(_ date: Date?) { notificationsSilencedUntil = date }
 
   func setNotificationsEnabled(_ enabled: Bool) { areNotificationsEnabled = enabled }
+}
+
+/// Makes whoever waits on it stop until the test opens it. It starts open.
+@MainActor
+final class TestGate {
+  private var isClosed = false
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  func close() { isClosed = true }
+
+  func open() {
+    isClosed = false
+    for continuation in waiting { continuation.resume() }
+    waiting = []
+  }
+
+  func pass() async {
+    guard isClosed else { return }
+    await withCheckedContinuation { waiting.append($0) }
+  }
+}
+
+/// Runs nothing: it records each command and answers `result`. Both answers can be made late.
+@MainActor
+final class FakeDecisionService: DecisionRunning {
+  struct Run: Equatable {
+    var command: GateCommand
+    var project: String
+  }
+
+  var result = GateRun(result: .outcomeUnknown)
+  let runGate = TestGate()
+  let readGate = TestGate()
+  private(set) var runs: [Run] = []
+  private(set) var readings = 0
+
+  func run(_ command: GateCommand, project: String) async -> GateRun {
+    runs.append(Run(command: command, project: project))
+    await runGate.pass()
+    return result
+  }
+
+  func readAgain() async {
+    readings += 1
+    await readGate.pass()
+  }
+}
+
+final class FakeApproverPreferences: ApproverPreferences, @unchecked Sendable {
+  private(set) var saved: [String: String] = [:]
+
+  init(_ saved: [String: String] = [:]) { self.saved = saved }
+
+  func approver(forProject path: String) -> String? { saved[path] }
+  func setApprover(_ approver: String?, forProject path: String) { saved[path] = approver }
+}
+
+/// The decisions the panel asked for. `close` ends the last one as the dialog does.
+@MainActor
+final class FakeDecisions: DecisionPresenting {
+  private(set) var opened: [Decision] = []
+  private var onClose: (() -> Void)?
+  var refuses = false
+
+  func open(_ decision: Decision, onClose: @escaping () -> Void) -> Bool {
+    guard !refuses else { return false }
+    opened.append(decision)
+    self.onClose = onClose
+    return true
+  }
+
+  func close() {
+    onClose?()
+    onClose = nil
+  }
 }

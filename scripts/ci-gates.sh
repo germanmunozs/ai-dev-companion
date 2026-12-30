@@ -51,6 +51,21 @@ no_match() {
 	fi
 }
 
+# Fails when a line of NEO's sources outside the file $1 matches the extended pattern $2.
+only_in() {
+	local found status=0
+	found="$(grep -rnE -- "$2" macos/NEO macos/NEOKit/Sources)" || status=$?
+	if [ "$status" -gt 1 ]; then
+		echo "FAIL: grep $2 (exit $status)" >&2
+		exit 1
+	fi
+	found="$(awk -v file="$1:" 'length && index($0, file) != 1' <<<"$found")"
+	if [ -n "$found" ]; then
+		printf '%s\nFAIL: only %s may have %s\n' "$found" "$1" "$2" >&2
+		exit 1
+	fi
+}
+
 gate "Toolchain"
 xcodebuild -version
 swift --version
@@ -72,10 +87,16 @@ xcodebuild -project "$project" -scheme NEO -destination "$destination" \
 	clean build
 result_bundle_clean "$work/build.xcresult"
 
-gate "G5 No shell, no state-changing command, no network; G6 No ai-dev files, no file watching"
+gate "G5 No shell, no stray state-changing command, no network; G6 No ai-dev files, no file watching"
 no_match -rnE --exclude-dir=.build '/bin/(ba|z)?sh|zsh|osascript|NSAppleScript|"-c"' macos/
 no_match -rnE 'workflow-state\.json|\.ai-dev/' macos/NEO macos/NEOKit/Sources
-no_match -rnE '"(approve|abandon|agent)"' macos/NEO macos/NEOKit/Sources
+no_match -rnE '"agent"' macos/NEO macos/NEOKit/Sources
+# The decisions of a person (spec 008 research H9): one file builds the commands, and one view confirms them.
+only_in macos/NEOKit/Sources/NEOCore/GateCommand.swift '"(approve|abandon)"'
+only_in macos/NEO/Views/DecisionView.swift '\.confirm\(\)'
+# git, only to read user.email, and never the launcher that can offer to install software (H7).
+only_in macos/NEOKit/Sources/AIDevClient/GitIdentity.swift '"([^"]*/)?git"'
+no_match -rnE 'usr/bin/git' macos/NEO macos/NEOKit/Sources
 no_match -rnE 'URLSession|NWConnection|NSURLConnection|CFStream|URLRequest' macos/NEO macos/NEOKit/Sources
 no_match -rnE 'FSEvent|DispatchSource\.makeFileSystemObjectSource|kqueue|NSFilePresenter' macos/NEO macos/NEOKit/Sources
 # A notification can have a button or a text field only through these (spec 007 research N9).

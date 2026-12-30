@@ -574,4 +574,158 @@ struct AIDevClientTests {
     let inUse = await client.inUse
     #expect(inUse == nil || inUse?.path == setup.installed.path, "\(String(describing: inUse))")
   }
+
+  // MARK: approve and abandon (spec 008 research H3 and H4)
+
+  private func command(
+    _ setup: Setup, feature: String = "approve-implemented", state: WorkflowState = .implemented,
+    reason: String = "fixture capture"
+  ) throws -> GateCommand {
+    try #require(
+      GateCommand(
+        verb: .approve, executable: setup.installed.path, featureID: feature, state: state,
+        approver: "fixtures@example.invalid", reason: reason))
+  }
+
+  private func gateClient(
+    _ setup: Setup, _ approveCase: URL, delay: String? = nil, runner: ProcessRunner? = nil
+  ) -> AIDevClient {
+    var environment = TestSupport.fakeEnvironment(argvLog: setup.log, delay: delay)
+    environment["FAKE_AIDEV_APPROVE_CASE"] = approveCase.path
+    return AIDevClient(
+      runner: runner
+        ?? ProcessRunner(timeout: delay == nil ? .seconds(20) : .milliseconds(500)),
+      // Nothing to find: a command carries its own path.
+      locator: AIDevLocator(searchPath: "", homeDirectory: setup.root.path, fixedDirectories: []),
+      environment: environment)
+  }
+
+  private static let approveCases = TestSupport.realFixturesV070.appending(path: "workflow-approve")
+
+  @Test("a decision runs one process: the command's own path and arguments, and nothing else")
+  func decision() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let command = try command(setup)
+    let run = await gateClient(setup, Self.approveCases.appending(path: "transition-applied"))
+      .run(command, project: setup.project.path)
+    #expect(run.approvedFeature == "approve-implemented")
+    #expect(setup.runs == [command.arguments])
+    #expect(try TestSupport.listing(setup.project) == ["README.md"])
+  }
+
+  @Test("ai-dev's standard error is kept with a refusal")
+  func decisionWarnings() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let command = try command(setup, feature: "persistence-failed")
+    let run = await gateClient(
+      setup, TestSupport.synthetic.appending(path: "workflow-approve/persistence-failed")
+    ).run(command, project: setup.project.path)
+    guard case .notApplied(let report) = run.verdict else {
+      Issue.record("not a refusal: \(run)")
+      return
+    }
+    #expect(report.outcome == .persistenceFailed)
+    #expect(run.warnings.contains("human gate not persisted"))
+  }
+
+  @Test("a hostile name is one argument, in the project's folder, and nothing of it is run")
+  func hostileDecision() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    // printf shows where each argument ends; pwd shows the folder.
+    let hostile = "004-$(touch x)"
+    let command = try command(setup, feature: hostile)
+    _ = await gateClient(setup, setup.root).run(command, project: setup.project.path)
+    #expect(setup.runs == [command.arguments])
+    #expect(command.arguments.contains(hostile))
+    let folder = try #require(
+      GateCommand(
+        verb: .approve, executable: "/bin/pwd", featureID: hostile, state: .draft, approver: "a",
+        reason: ""))
+    _ = await gateClient(setup, setup.root).run(folder, project: setup.project.path)
+    #expect(try TestSupport.listing(setup.project) == ["README.md"])
+  }
+
+  @Test("no answer in time is unknown; a program that is gone was not run; neither is tried again")
+  func decisionFailures() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let applied = Self.approveCases.appending(path: "transition-applied")
+    let late = await gateClient(setup, applied, delay: "30")
+      .run(try command(setup), project: setup.project.path)
+    #expect(late.verdict == .unknown)
+    // A busy computer may end the fake before it writes its line.
+    let runs = setup.runs.count
+    #expect(runs <= 1)
+    let command = try command(setup)
+    try FileManager.default.removeItem(at: setup.installed)
+    let gone = await gateClient(setup, applied).run(command, project: setup.project.path)
+    #expect(gone.verdict == .notRun)
+    #expect(setup.runs.count == runs)
+  }
+
+  @Test("exit code 2 is unknown even after a committed decision, and its message is kept (FR-014)")
+  func committedThenExit2() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let command = try command(setup, feature: "committed-then-exit-2")
+    let run = await gateClient(
+      setup, TestSupport.synthetic.appending(path: "workflow-approve/committed-then-exit-2")
+    ).run(command, project: setup.project.path)
+    #expect(run.verdict == .unknown)
+    #expect(run.approvedFeature == nil)
+    #expect(run.warnings.contains("synthetic failure"))
+    #expect(setup.runs == [command.arguments])
+  }
+
+  @Test(
+    "an answer that cannot be read is unknown, with any exit code, and is not asked for again",
+    arguments: ["", "not json", "{}", "{\"feature_id\":\"approve-implemented\"}"],
+    [0, 1, 143] as [Int32])
+  func unreadableDecision(output: String, exitCode: Int32) async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let command = try command(setup)
+    let answer = setup.root.appending(path: "answer")
+    try TestSupport.writeCase(Data(output.utf8), exitCode: exitCode, at: answer)
+    try Data((command.arguments.joined(separator: "\n") + "\n").utf8)
+      .write(to: answer.appending(path: "argv"))
+    let run = await gateClient(setup, answer).run(command, project: setup.project.path)
+    #expect(run.verdict == .unknown)
+    #expect(setup.runs == [command.arguments])
+  }
+
+  @Test("too much output is unknown, also when the decision was applied")
+  func tooMuchDecisionOutput() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let command = try command(setup)
+    let run = await gateClient(
+      setup, Self.approveCases.appending(path: "transition-applied"),
+      runner: ProcessRunner(timeout: .seconds(20), outputLimit: 20)
+    ).run(command, project: setup.project.path)
+    #expect(run.verdict == .unknown)
+    #expect(setup.runs == [command.arguments])
+  }
+
+  @Test("a command ended by a signal is unknown")
+  func killedDecision() async throws {
+    let setup = try Setup()
+    defer { TestSupport.cleanUp(setup.root) }
+    let command = try command(setup)
+    let runner = ProcessRunner(timeout: .seconds(20))
+    let client = gateClient(
+      setup, Self.approveCases.appending(path: "transition-applied"), delay: "3", runner: runner)
+    async let running = client.run(command, project: setup.project.path)
+    let deadline = ContinuousClock.now + .seconds(15)
+    while setup.runs.isEmpty, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let child = try #require(await runner.lastProcessIdentifier)
+    #expect(kill(child, SIGKILL) == 0)
+    #expect(await running.verdict == .unknown)
+    #expect(setup.runs == [command.arguments])
+  }
 }

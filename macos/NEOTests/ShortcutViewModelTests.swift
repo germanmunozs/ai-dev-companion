@@ -134,7 +134,7 @@ struct ShortcutViewModelTests {
       func around() -> [MenuItem] {
         let items = fixture.items
         let end = items.firstIndex { $0.intent == .setAIDevPath }!
-        return Array(items[9..<end])
+        return Array(items[10..<end])
       }
       #expect(around() == [MenuItem(title: set, intent: .setShortcut)])
       fixture.shortcut.shortcut.set(first)

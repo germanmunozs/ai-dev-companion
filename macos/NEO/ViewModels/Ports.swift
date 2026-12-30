@@ -54,6 +54,39 @@ protocol GuideService: AnyObject, Observable {
   func refresh()
 }
 
+/// Runs a decision a person confirmed (spec 008 research H4 and H5).
+@MainActor
+protocol DecisionRunning: AnyObject {
+  /// Once, exactly this command.
+  func run(_ command: GateCommand, project: String) async -> GateRun
+  /// Ends after a reading that started later.
+  func readAgain() async
+}
+
+/// The decision's dialog, as the panel sees it. Opening it runs nothing.
+@MainActor
+protocol DecisionPresenting: AnyObject {
+  /// False when another one is open. `onClose` is called once, when the dialog closes.
+  func open(_ decision: Decision, onClose: @escaping () -> Void) -> Bool
+}
+
+/// The dialog for the approver of the project, as the menu sees it.
+@MainActor
+protocol ApproverPresenting: AnyObject {
+  /// False without a project, or when it is already open. `onClose` is called once, when it closes.
+  func open(onClose: @escaping () -> Void) -> Bool
+}
+
+/// A dialog in a window of its own (spec 008 research H1).
+@MainActor
+protocol DialogModel: AnyObject, Observable {
+  var isOpen: Bool { get }
+  /// It cannot be closed now.
+  var isRunning: Bool { get }
+  var title: String { get }
+  func close()
+}
+
 /// What the menu asks of the panel (spec 006).
 @MainActor
 protocol PanelCommands: AnyObject {
@@ -61,6 +94,8 @@ protocol PanelCommands: AnyObject {
   /// Opens on this tab, or changes the tab of an open panel; false when it cannot be on screen.
   func show(_ tab: PanelTab) -> Bool
   var isOpen: Bool { get }
+  /// One of NEO's dialogs is open, and the panel hidden.
+  var isDialogOpen: Bool { get }
   /// How many times it has opened.
   var openings: Int { get }
   /// Reads the guide again, if it is shown.
@@ -84,8 +119,8 @@ struct DeliveredNotification: Sendable, Equatable {
 /// fields.
 @MainActor
 protocol NotificationCenterPort: AnyObject {
-  /// Called with what the clicked notification is about, nil when it cannot be read. It returns whether
-  /// the panel is open.
+  /// Called with what the clicked notification is about, nil when it cannot be read. It returns whether NEO
+  /// has the panel or a dialog open, whose end gives the keyboard back.
   var onClick: ((NotificationSubject?) -> Bool)? { get set }
   func permission() async -> NotificationPermission
   /// Lets macOS ask the user, once. An error counts as `denied`: macOS can refuse without asking.

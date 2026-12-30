@@ -100,4 +100,21 @@ struct LocalizationCatalogTests {
       #expect(units["es"]?.value?.isEmpty == false, "\(key) [es]")
     }
   }
+
+  @Test("the decision keys of spec 008 exist in English and Spanish")
+  func decisionKeys() throws {
+    let catalog = try load()
+    let keys = catalog.keys.filter {
+      $0.hasPrefix("decision.") || $0.hasPrefix("gate.") || $0.hasPrefix("approver.")
+    }
+    #expect(keys.count > 30)
+    for key in keys + [
+      "menu.approver", "panel.approve", "panel.approve.button", "panel.abandon",
+      "panel.abandon.button",
+    ] {
+      let units = try #require(catalog[key], "\(key) missing")
+      #expect(units["en"]?.value?.isEmpty == false, "\(key) [en]")
+      #expect(units["es"]?.value?.isEmpty == false, "\(key) [es]")
+    }
+  }
 }

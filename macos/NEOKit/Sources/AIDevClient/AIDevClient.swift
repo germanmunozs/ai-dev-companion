@@ -3,8 +3,8 @@ import NEOCore
 import os
 
 /// NEO's only door to ai-dev: it runs the read-only commands of spec 006
-/// contracts/ai-dev-project-consumption.md, never through a shell, and never reads a file inside the
-/// project.
+/// contracts/ai-dev-project-consumption.md and, after a person confirms it, one decision (spec 008). Never
+/// through a shell, and it never reads a file inside the project.
 public actor AIDevClient {
   private let runner: ProcessRunner
   private var locator: AIDevLocator
@@ -121,6 +121,31 @@ public actor AIDevClient {
     case .outputTooLarge:
       Self.log.error("ai-dev workflow guide output exceeded the size cap")
       return .failed(.unreadable)
+    }
+  }
+
+  /// Runs a decision a person confirmed, exactly as given and once (spec 008 research H3 and H4): nothing is
+  /// located, checked or tried again. Only how it ended is logged: ai-dev's text can name the approver.
+  public func run(_ command: GateCommand, project projectPath: String) async -> GateRun {
+    let result = await runner.run(
+      executable: URL(fileURLWithPath: command.executable), arguments: command.arguments,
+      currentDirectory: URL(fileURLWithPath: projectPath, isDirectory: true),
+      environment: environment)
+    switch result {
+    case .completed(let exitCode, let output, let error):
+      Self.log.notice("ai-dev decision exit \(exitCode, privacy: .public)")
+      return GateRun(
+        result: .interpret(exitCode: exitCode, standardOutput: output, request: command.request),
+        warnings: String(decoding: error, as: UTF8.self))
+    case .launchFailed:
+      Self.log.error("ai-dev decision failed to start")
+      return GateRun(result: .failed(.launchFailed))
+    case .timedOut:
+      Self.log.error("ai-dev decision timed out")
+      return GateRun(result: .failed(.timedOut))
+    case .outputTooLarge:
+      Self.log.error("ai-dev decision output exceeded the size cap")
+      return GateRun(result: .failed(.unreadable))
     }
   }
 

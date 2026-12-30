@@ -28,7 +28,8 @@ struct PanelRowsTests {
   private func loaded(_ report: GuideReport, _ bundle: Bundle = TestBundles.english) -> [PanelRow] {
     now(
       snapshot(
-        project: PanelSample.project([(report.featureID, .planned)]), feature: report.featureID),
+        // Final, so the rows are the guide's only: the decision's are tested below.
+        project: PanelSample.project([(report.featureID, .approved)]), feature: report.featureID),
       .loaded(report.featureID, report, updating: false), bundle)
   }
 
@@ -101,6 +102,97 @@ struct PanelRowsTests {
         "Rol: Implementación (implementation)",
         "Agente: codex-cli — Disponible (available)",
       ])
+  }
+
+  // MARK: Approve (spec 008 FR-001, FR-003)
+
+  @Test("Approve is right after the status, with the only step that follows, whatever the guide is")
+  func approveRow() {
+    for (bundle, heading, title) in [
+      (TestBundles.english, "Next step for you", "Approve…"),
+      (TestBundles.spanish, "Tu siguiente paso", "Aprobar…"),
+    ] {
+      let text = StatusText(bundle: bundle)
+      for state in WorkflowState.allCases {
+        let ready = snapshot(project: PanelSample.project([("a", state)]))
+        let guides: [GuideContent] = [
+          .nothing, .loading("a"), .failed("a", .timedOut),
+          .loaded("a", PanelSample.guide("a", "x"), updating: false),
+        ]
+        for guide in guides {
+          let rows = now(ready, guide, bundle)
+          guard let next = state.next else {
+            #expect(!rows.contains { $0.actionTitle == title })
+            continue
+          }
+          #expect(rows[1].heading == heading)
+          #expect(rows[1].text == "a: \(text.name(state)) → \(text.name(next))")
+          #expect(rows[1].actionTitle == title)
+          #expect(
+            rows[1].action
+              == .decide(Decision(verb: .approve, projectPath: "/p", featureID: "a", state: state)))
+        }
+      }
+    }
+  }
+
+  @Test("Abandon is right after Approve, always to abandoned, and not for a final feature (US2)")
+  func abandonRow() {
+    for (bundle, heading, title) in [
+      (TestBundles.english, "Stop this feature", "Abandon…"),
+      (TestBundles.spanish, "Detener esta feature", "Abandonar…"),
+    ] {
+      let text = StatusText(bundle: bundle)
+      for state in WorkflowState.allCases {
+        let rows = now(snapshot(project: PanelSample.project([("a", state)])), .nothing, bundle)
+        if state == .approved || state == .abandoned {
+          #expect(!rows.contains { $0.actionTitle == title })
+          continue
+        }
+        #expect(rows[2].heading == heading)
+        #expect(rows[2].text == "a: \(text.name(state)) → \(text.name(.abandoned))")
+        #expect(rows[2].actionTitle == title)
+        #expect(
+          rows[2].action
+            == .decide(Decision(verb: .abandon, projectPath: "/p", featureID: "a", state: state)))
+      }
+    }
+  }
+
+  @Test(
+    "no Approve or Abandon without a chosen feature, for one that cannot be read, nor in another tab"
+  )
+  func noApproveRow() {
+    let rows = PanelRows(text: StatusText(bundle: TestBundles.english))
+    func offers(_ snapshot: ObservationSnapshot, _ tab: PanelTab = .now) -> Bool {
+      rows.rows(tab, snapshot, .nothing).contains {
+        if case .decide = $0.action { true } else { false }
+      }
+    }
+    let project = PanelSample.project([("a", .planned)])
+    #expect(offers(snapshot(project: project)))
+    #expect(!offers(snapshot(project: project, feature: nil)))
+    #expect(!offers(snapshot(project: project, feature: "gone")))
+    #expect(!offers(snapshot(project: project, isObserved: false)))
+    #expect(!offers(snapshot(project: nil)))
+    for state in [FeatureState.featureUnknown, .stateInvalid] {
+      #expect(
+        !offers(snapshot(project: PanelSample.project([feature("a", state, .stateInvalid)]))))
+    }
+    for tab in PanelTab.allCases where tab != .now {
+      #expect(!offers(snapshot(project: project), tab))
+    }
+  }
+
+  @Test("a hostile name is shown plain in the row, and decided on exactly as ai-dev gave it")
+  func hostileApproveRow() {
+    let id = "a\n\u{202E}b"
+    let row = now(
+      snapshot(project: PanelSample.project([(id, .draft)]), feature: id), .nothing)[1]
+    #expect(row.text == "a b: Draft (draft) → Specified (specified)")
+    #expect(
+      row.action
+        == .decide(Decision(verb: .approve, projectPath: "/p", featureID: id, state: .draft)))
   }
 
   @Test("a template is copied exactly as shown: one line (research P10)")
@@ -180,18 +272,21 @@ struct PanelRowsTests {
   func guideStates() {
     let ready = snapshot(project: PanelSample.project([("a", .planned)]))
     let status = "Nothing needs your attention"
+    let approve = "a: Planned (planned) → Tasked (tasked)"
+    let abandon = "a: Planned (planned) → Abandoned (abandoned)"
     for content in [
       GuideContent.nothing, .loading("a"), .loading("b"),
       .loaded("b", PanelSample.guide("b", "other"), updating: false), .failed("b", .timedOut),
     ] {
-      #expect(now(ready, content).map(\.text) == [status, "Reading…"], "\(content)")
+      #expect(
+        now(ready, content).map(\.text) == [status, approve, abandon, "Reading…"], "\(content)")
     }
     for (failure, text) in [
       (ReadFailure.exit2, "ai-dev failed (exit code 2)"),
       (.unreadable, "ai-dev returned output NEO cannot read"),
       (.timedOut, "ai-dev did not respond"), (.launchFailed, "ai-dev could not be started"),
     ] {
-      #expect(now(ready, .failed("a", failure)).map(\.text) == [status, text])
+      #expect(now(ready, .failed("a", failure)).map(\.text) == [status, approve, abandon, text])
     }
   }
 

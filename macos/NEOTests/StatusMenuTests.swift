@@ -35,7 +35,7 @@ struct StatusMenuTests {
       titles(english) == [
         "004-login is draft — nothing to do", "Open Panel", "Refresh Now", "Choose Project…",
         "/Users/me/app",
-        "Feature…", "Turn On Notifications", "ai-dev: not found", "Live updates: off",
+        "Feature…", "Approver…", "Turn On Notifications", "ai-dev: not found", "Live updates: off",
         "Set Panel Shortcut…",
         "Set ai-dev Path…", "Quit NEO",
       ])
@@ -46,7 +46,8 @@ struct StatusMenuTests {
       titles(spanish) == [
         "004-login está en draft: nada que hacer", "Abrir panel", "Actualizar ahora",
         "Elegir proyecto…",
-        "/Users/me/app", "Feature…", "Activar notificaciones", "ai-dev: no encontrado",
+        "/Users/me/app", "Feature…", "Aprobador…", "Activar notificaciones",
+        "ai-dev: no encontrado",
         "Actualización en vivo: desactivada",
         "Fijar atajo del panel…", "Fijar ruta de ai-dev…", "Salir de NEO",
       ])
@@ -66,7 +67,8 @@ struct StatusMenuTests {
     }
     #expect(
       performed() == [
-        .openPanel, .refresh, .chooseProject, .chooseFeature, .turnOnNotifications, .setShortcut,
+        .openPanel, .refresh, .chooseProject, .chooseFeature, .setApprover, .turnOnNotifications,
+        .setShortcut,
         .setAIDevPath,
         .useAutomaticSearch, .quit,
       ])

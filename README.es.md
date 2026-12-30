@@ -7,7 +7,8 @@ feature de un proyecto que usa la CLI [ai-dev](https://github.com/germanmunozs/a
 sin notch aparece como una píldora negra arriba, al centro.
 
 NEO es un **cliente** de ai-dev: toda la información sale de `ai-dev … --format json`. NEO nunca lee ni
-escribe los archivos de ai-dev y nunca cambia el estado de una feature.
+escribe los archivos de ai-dev, y la v0.2.0 nunca cambia el estado de una feature. La próxima versión puede hacerlo, a
+través de ai-dev y solo cuando tú lo confirmas.
 
 ## Qué hace la v0.2.0
 
@@ -39,7 +40,13 @@ Esto está en el código fuente, pero no en la descarga de la v0.2.0:
   espera tu revisión mientras trabajas en otra.
 - **Una burbuja.** Deja el puntero sobre NEO para leer qué feature te necesita y por qué.
 - **Un panel.** Haz clic en NEO para abrirlo. Tiene cuatro pestañas: *Ahora* (lo que ai-dev recomienda para la
-  feature elegida, con sus comandos listos para copiar), *Features*, *Agentes* y *Entorno*. Es de solo lectura.
+  feature elegida, con sus comandos listos para copiar), *Features*, *Agentes* y *Entorno*.
+- **Aprobar o abandonar desde el panel.** La pestaña *Ahora* tiene **Aprobar…**, para el siguiente paso de la feature
+  elegida, y **Abandonar…**, que no se puede deshacer. Cada uno abre un diálogo con el comando exacto de `ai-dev`, y no se
+  ejecuta nada hasta que eliges **Confirmar** (⌘Retorno). Después NEO muestra lo que respondió ai-dev; si la respuesta no
+  es clara, dice que el resultado es desconocido.
+- **Tú decides quién aprueba.** NEO propone el `user.email` de git para el proyecto. Puedes escribir otro en el diálogo, o
+  con **Aprobador…** en el menú de NEO. ai-dev lo escribe en el proyecto, junto con tu motivo. No comprueba quién eres.
 - **Un atajo global opcional** para abrir el panel. Se fija con **Fijar atajo del panel…** en el menú de NEO. Al
   principio no hay ninguno, y no necesita permisos.
 - **Notificaciones.** NEO puede avisarte cuando una feature empieza a esperar tu revisión. Están desactivadas hasta que
@@ -111,8 +118,8 @@ menú.
 
 NEO no envía nada por la red. La única excepción es **Instalar o actualizar ai-dev…**, que abre una
 página fija en tu navegador cuando la eliges. NEO guarda su configuración en sus propias preferencias:
-el proyecto, la feature y la ruta de ai-dev. No pide ningún permiso. La próxima versión pide uno, el de las
-notificaciones de macOS, y solo cuando las activas.
+el proyecto, la feature y la ruta de ai-dev. No pide ningún permiso. La próxima versión guarda también el aprobador que
+fijes para cada proyecto, y pide un permiso, el de las notificaciones de macOS, solo cuando las activas.
 
 ## Compilar desde el código
 

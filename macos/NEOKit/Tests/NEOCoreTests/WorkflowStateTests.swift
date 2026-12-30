@@ -29,4 +29,15 @@ struct WorkflowStateTests {
   func otherTokensRejected(token: String) {
     #expect(WorkflowState(token: token) == nil)
   }
+
+  @Test(
+    "each state has the one step that follows it, and the final ones have none (spec 008 FR-003)")
+  func next() {
+    let steps: [(WorkflowState, WorkflowState?)] = [
+      (.draft, .specified), (.specified, .planned), (.planned, .tasked), (.tasked, .implemented),
+      (.implemented, .approved), (.approved, nil), (.abandoned, nil),
+    ]
+    #expect(steps.map(\.0) == WorkflowState.allCases)
+    for (state, next) in steps { #expect(state.next == next) }
+  }
 }
